@@ -24,20 +24,26 @@
       </a>
       <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="menu">Menú</button>
       <nav id="menu" class="nav" aria-label="Secciones">
-        <a href="#galeria">Galería</a>
-        <a href="#beneficios">Beneficios</a>
-        <a href="#equipos">Equipos</a>
-        <a href="#mantenimiento">Mantenimiento</a>
-        <a href="#cotizar">Cotizar</a>
-        <button class="nav-account" id="open-login" type="button">Iniciar sesión</button>
-        <button class="nav-account nav-register" id="open-register" type="button">Crear cuenta</button>
-        <span id="session-bar" class="session-bar" hidden>
-          <span id="session-name"></span>
-          <button class="nav-account" id="header-logout" type="button">Cerrar sesión</button>
-        </span>
+        <div class="nav-links">
+          <a href="#galeria">Galería</a>
+          <a href="#beneficios">Beneficios</a>
+          <a href="#equipos">Equipos</a>
+          <a href="#mantenimiento">Mantenimiento</a>
+          <a href="#cotizar">Cotizar</a>
+        </div>
+        <div class="header-tools">
+          <div class="nav-auth">
+            <button class="nav-account" id="open-login" type="button">Iniciar sesión</button>
+            <button class="nav-account nav-register" id="open-register" type="button">Crear cuenta</button>
+            <span id="session-bar" class="session-bar" hidden>
+              <span id="session-name"></span>
+              <button class="nav-account" id="header-logout" type="button">Cerrar sesión</button>
+            </span>
+          </div>
+          <a class="nav-panel" id="panel-link" href="#panel" hidden>Panel</a>
+          <a class="button button-primary header-cta" href="#cotizar">Cotiza tu próximo equipo</a>
+        </div>
       </nav>
-      <a class="nav-panel" id="panel-link" href="#panel" hidden>Panel</a>
-      <a class="button button-primary header-cta" href="#cotizar">Cotiza tu próximo equipo</a>
     </div>
   </header>
 

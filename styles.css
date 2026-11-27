@@ -79,10 +79,11 @@ p { margin: 0 0 0.8rem; }
 }
 
 .header-bar {
+  width: min(96rem, calc(100% - 2.5rem));
   min-height: var(--header);
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 1.75rem;
 }
 
 .brand {
@@ -107,28 +108,52 @@ p { margin: 0 0 0.8rem; }
 
 .nav {
   display: flex;
-  gap: 0.35rem;
-  margin-left: auto;
+  flex: 1;
   align-items: center;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.header-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  margin-left: auto;
+  padding-left: 1.35rem;
+  border-left: 1px solid var(--line);
+  flex-shrink: 0;
+}
+
+.nav-auth {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
 }
 
 .nav a,
 .nav-account {
   position: relative;
   flex-shrink: 0;
-  color: var(--ink);
+  color: var(--muted);
   text-decoration: none;
   font-weight: 600;
   font-size: 0.92rem;
   border-radius: 999px;
-  padding: 0.35rem 0.5rem;
+  padding: 0.45rem 0.75rem;
   white-space: nowrap;
 }
 
 .nav-account {
-  border: 0;
+  border: 1px solid transparent;
   background: transparent;
   font-family: var(--font);
+  color: var(--ink);
   cursor: pointer;
 }
 
@@ -149,12 +174,16 @@ p { margin: 0 0 0.8rem; }
 .nav-account:hover { color: var(--cyan); }
 
 .nav-register {
-  background: var(--red);
-  color: #1a0908;
+  border-color: var(--red);
+  color: var(--ink);
+  padding-inline: 0.95rem;
 }
 
 .nav-register:hover,
-.nav-register:focus-visible { color: #1a0908; background: #ff5a4a; }
+.nav-register:focus-visible {
+  color: var(--ink);
+  background: rgba(250, 47, 30, 0.16);
+}
 
 .session-bar {
   display: inline-flex;
@@ -234,9 +263,12 @@ p { margin: 0 0 0.8rem; }
 .menu-toggle { display: none; }
 
 .header-cta {
-  margin-left: 0.5rem;
+  margin-left: 0.15rem;
+  min-height: 2.65rem;
+  padding: 0.45rem 1.05rem;
+  font-size: 0.95rem;
   white-space: nowrap;
-  padding-inline: 0.95rem;
+  flex-shrink: 0;
 }
 
 .button {
@@ -884,13 +916,14 @@ body.is-admin .campaign-line,
 body.is-admin .menu-toggle,
 body.is-admin .header-cta,
 body.is-admin .nav-panel,
-body.is-admin .nav > a,
+body.is-admin .nav-links,
 body.is-admin .site-footer,
 body.is-admin main > :not(#panel) {
   display: none !important;
 }
 
-body.is-admin .nav {
+body.is-admin .nav,
+body.is-admin .header-tools {
   display: flex;
   position: static;
   flex-direction: row;
@@ -1047,7 +1080,7 @@ th, td {
   .footer-grid { grid-template-columns: 1.4fr 1fr 1fr; }
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1240px) {
   .menu-toggle {
     display: inline-flex;
     margin-left: auto;
@@ -1067,6 +1100,23 @@ th, td {
   }
 
   .nav.is-open { display: flex; }
+
+  .nav-links,
+  .header-tools,
+  .nav-auth {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    gap: 0.15rem;
+  }
+
+  .header-tools {
+    margin: 0.35rem 0 0;
+    padding: 0.55rem 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
 
   .nav a,
   .nav-account { min-height: 3rem; display: flex; align-items: center; }
