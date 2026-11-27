@@ -1,5 +1,5 @@
 const WHATSAPP_NUMBER = "50378298458";
-const EMAIL_TO = "clientes@kpchardware.com";
+const EMAIL_TO = "Pamelanieto17@gmail.com";
 const STORAGE_KEY = "kpc-ya-estas-listo-leads";
 const UTM_KEY = "kpc-utm";
 const DEDUPE_MS = 3 * 60 * 1000;
