@@ -29,7 +29,9 @@
         <a href="#equipos">Equipos</a>
         <a href="#mantenimiento">Mantenimiento</a>
         <a href="#cotizar">Cotizar</a>
+        <button class="nav-account" id="account-open" type="button">Cuenta</button>
       </nav>
+      <a class="nav-panel" id="panel-link" href="#panel" hidden>Panel</a>
       <a class="button button-primary header-cta" href="#cotizar">Cotiza tu próximo equipo</a>
     </div>
   </header>
@@ -416,6 +418,7 @@
         <div class="quote-intro">
           <h2>Cuéntanos qué quieres mejorar</h2>
           <p>Déjanos tus datos para preparar una recomendación según tu interés y presupuesto. Te contactaremos por el WhatsApp o el correo que envíes.</p>
+          <p id="session-note" class="fine">Para enviar la cotización inicia sesión o crea tu cuenta de cliente.</p>
           <p id="level-note" class="level-note" hidden></p>
           <p class="fine">Usamos tu nombre y teléfono para atender esta cotización. Las promociones son opcionales y van aparte. Puedes leer las <a href="https://kpchardware.com/content/2-Preguntas">preguntas frecuentes y la privacidad</a>.</p>
         </div>
@@ -508,12 +511,120 @@
           <p>Sí, en El Salvador. El costo y el plazo se confirman al cotizar. Revisa las <a href="https://kpchardware.com/content/3-condiciones-de-uso">condiciones de uso</a>.</p>
         </details>
         <details>
+          <summary>¿Necesito una cuenta para cotizar?</summary>
+          <p>Sí. Inicia sesión o crea tu cuenta de cliente antes de enviar. La solicitud queda a tu nombre.</p>
+        </details>
+        <details>
           <summary>¿Qué pasa al enviar mis datos?</summary>
           <p>Los usamos solo para preparar tu cotización. Al enviar, se abre WhatsApp o Gmail con el mensaje listo para que lo confirmes.</p>
         </details>
       </div>
     </section>
+
+    <section class="section wrap" id="panel" hidden>
+      <header class="section-head">
+        <h2>Cotizaciones de la plataforma</h2>
+        <p>Seguimiento de las solicitudes enviadas, para leer la actividad comercial y reconocer clientes preferenciales.</p>
+      </header>
+      <div class="stat-grid">
+        <article>
+          <strong id="stat-quotes">0</strong>
+          <span>Cotizaciones</span>
+        </article>
+        <article>
+          <strong id="stat-clients">0</strong>
+          <span>Clientes</span>
+        </article>
+        <article>
+          <strong id="stat-preferred">0</strong>
+          <span>Preferenciales</span>
+        </article>
+      </div>
+      <p class="fine">Un cliente es preferencial cuando envía 2 o más cotizaciones, o cuando alguna tiene un presupuesto desde $1,800. El estado orienta el seguimiento. No aplica un descuento por sí solo.</p>
+      <div class="chart-grid">
+        <section>
+          <h3>Por interés</h3>
+          <div id="chart-interest" class="chart"></div>
+        </section>
+        <section>
+          <h3>Por presupuesto</h3>
+          <div id="chart-budget" class="chart"></div>
+        </section>
+      </div>
+      <h3>Clientes preferenciales</h3>
+      <div id="chart-preference" class="chart"></div>
+      <h3>Clientes</h3>
+      <p class="fine">Ordenados por nombre.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Cliente</th>
+              <th>Correo</th>
+              <th>Cotizaciones</th>
+              <th>Presupuesto más alto</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody id="client-rows"></tbody>
+        </table>
+      </div>
+      <p id="clients-empty" class="fine" hidden>Todavía no hay cuentas de cliente.</p>
+      <h3>Solicitudes enviadas</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Referencia</th>
+              <th>Fecha</th>
+              <th>Cliente</th>
+              <th>Teléfono</th>
+              <th>Interés</th>
+              <th>Producto</th>
+              <th>Presupuesto</th>
+            </tr>
+          </thead>
+          <tbody id="quote-rows"></tbody>
+        </table>
+      </div>
+      <p id="quotes-empty" class="fine" hidden>Todavía no hay cotizaciones enviadas.</p>
+      <p class="fine">El registro corresponde a las cuentas y cotizaciones guardadas en este equipo.</p>
+      <button class="button button-secondary" id="panel-logout" type="button">Cerrar sesión</button>
+    </section>
   </main>
+
+  <dialog id="account" class="account">
+    <form id="account-form">
+      <header class="account-head">
+        <h2 id="account-title">Inicia sesión</h2>
+        <button class="button button-ghost" id="account-close" type="button">Cerrar</button>
+      </header>
+      <p id="account-lead">Entra con tu cuenta de cliente para enviar la cotización.</p>
+      <div class="account-tabs" id="account-tabs">
+        <button type="button" id="choose-login">Iniciar sesión</button>
+        <button type="button" id="choose-register">Crear cuenta</button>
+      </div>
+      <div class="field" id="account-name-field" hidden>
+        <label for="account-name">Nombre <span class="req">obligatorio</span></label>
+        <input id="account-name" name="account-name" type="text" autocomplete="name" maxlength="80">
+      </div>
+      <div class="field" id="account-email-field">
+        <label for="account-email">Correo <span class="req">obligatorio</span></label>
+        <input id="account-email" name="account-email" type="email" autocomplete="username" maxlength="120">
+      </div>
+      <div class="field" id="account-password-field">
+        <label for="account-password">Contraseña <span class="req">obligatorio</span></label>
+        <input id="account-password" name="account-password" type="password" autocomplete="current-password" minlength="8" maxlength="72">
+      </div>
+      <div class="field" id="account-confirm-field" hidden>
+        <label for="account-confirm">Confirmar contraseña <span class="req">obligatorio</span></label>
+        <input id="account-confirm" name="account-confirm" type="password" autocomplete="new-password" minlength="8" maxlength="72">
+      </div>
+      <p id="account-error" class="error" hidden></p>
+      <button class="button button-primary" id="account-submit" type="submit">Entrar</button>
+      <button class="button button-secondary" id="account-logout" type="button" hidden>Cerrar sesión</button>
+    </form>
+  </dialog>
 
   <footer class="site-footer">
     <div class="wrap footer-grid">

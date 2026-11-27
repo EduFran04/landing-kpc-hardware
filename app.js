@@ -82,7 +82,7 @@ menuToggle.addEventListener("click", () => {
 });
 
 menu.addEventListener("click", (event) => {
-  if (event.target.closest("a")) {
+  if (event.target.closest("a, button")) {
     menu.classList.remove("is-open");
     menuToggle.setAttribute("aria-expanded", "false");
   }
@@ -137,24 +137,16 @@ form.addEventListener("submit", (event) => {
   event.preventDefault();
   const lead = validate();
   if (!lead) return;
-
-  const submitButton = document.querySelector("#submit-lead");
-  submitButton.disabled = true;
-
-  try {
-    const saved = storeLead(lead);
-    lastLead = saved.lead;
-    showSuccess(saved.lead, saved.reused);
-    prepareChannels(saved.lead);
-    track("lead_submit_success");
-    openChannel(whatsappUrl(saved.lead));
-    openChannel(emailUrl(saved.lead));
-  } catch (error) {
-    showFailure(lead);
-    track("lead_form_error", { field: "storage" });
-  } finally {
-    submitButton.disabled = false;
+  const user = currentUser();
+  if (!user || user.role !== "cliente") {
+    resumeQuote = true;
+    const message = user && user.role === "administrador"
+      ? "Esta sesión es de administración. Entra con una cuenta de cliente para enviar la cotización."
+      : "";
+    openAccount("login", message);
+    return;
   }
+  sendQuote(lead, user);
 });
 
 document.querySelector("#send-whatsapp").addEventListener("click", () => {
@@ -296,6 +288,9 @@ function storeLead(input) {
     existing.level = input.level;
     existing.comment = input.comment;
     existing.promoConsent = input.promoConsent;
+    existing.userId = input.userId || "";
+    existing.userEmail = input.userEmail || "";
+    existing.accountName = input.accountName || "";
     saveLeads(leads);
     return { lead: existing, reused: true };
   }
@@ -311,6 +306,9 @@ function storeLead(input) {
     level: input.level,
     comment: input.comment,
     promoConsent: input.promoConsent,
+    userId: input.userId || "",
+    userEmail: input.userEmail || "",
+    accountName: input.accountName || "",
     source: campaignSource,
     status: "nuevo",
     whatsappOpenedAt: "",
@@ -411,6 +409,7 @@ function messageText(lead) {
     `Presupuesto: ${lead.budget}`,
     `Referencia: ${lead.id}`
   ];
+  if (lead.userEmail) lines.push(`Cuenta: ${lead.userEmail}`);
   if (lead.promoConsent) lines.push("", "También quiero recibir promociones.");
   lines.push("", "Gracias.");
   return lines.join("\n");
@@ -440,6 +439,7 @@ function emailBody(lead) {
     `Presupuesto: ${lead.budget}`,
     `Referencia: ${lead.id}`
   ];
+  if (lead.userEmail) lines.push(`Cuenta: ${lead.userEmail}`);
   if (lead.promoConsent) lines.push("", "También quiero recibir promociones.");
   lines.push("", "Gracias.");
   return lines.join("\n");
@@ -661,6 +661,411 @@ function setupImageZoom() {
   });
 }
 
+const USERS_KEY = "kpc-ya-estas-listo-users";
+const SESSION_KEY = "kpc-ya-estas-listo-session";
+const ADMIN_EMAIL = "administrador@kpchardware.com";
+const ADMIN_PASSWORD = "KPCHardware2026";
+const CHART_COLORS = ["#FA2F1E", "#36C5F0", "#7928CA", "#EC4899", "#FF914D", "#c8c2d4"];
+const BUDGET_RANK = {
+  "Aún no lo sé": 0,
+  "Menos de $800": 1,
+  "$800 a $1,200": 2,
+  "$1,200 a $1,800": 3,
+  "$1,800 a $2,500": 4,
+  "Más de $2,500": 5
+};
+
+let resumeQuote = false;
+let accountMode = "login";
+
+const accountDialog = document.querySelector("#account");
+const accountForm = document.querySelector("#account-form");
+
+function setupAccounts() {
+  document.querySelector("#account-open").addEventListener("click", () => {
+    const user = currentUser();
+    if (user && user.role === "administrador") {
+      logout();
+      return;
+    }
+    resumeQuote = false;
+    openAccount(user ? "session" : "login");
+  });
+
+  document.querySelector("#panel-link").addEventListener("click", () => {
+    if (currentUser() && currentUser().role === "administrador") {
+      document.querySelector("#panel").hidden = false;
+      renderPanel();
+    }
+  });
+
+  document.querySelector("#choose-login").addEventListener("click", () => setAccountMode("login"));
+  document.querySelector("#choose-register").addEventListener("click", () => setAccountMode("register"));
+  document.querySelector("#account-close").addEventListener("click", () => {
+    resumeQuote = false;
+    accountDialog.close();
+  });
+  document.querySelector("#account-logout").addEventListener("click", () => {
+    logout();
+    accountDialog.close();
+  });
+  document.querySelector("#panel-logout").addEventListener("click", logout);
+  accountForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    submitAccount();
+  });
+  accountDialog.addEventListener("click", (event) => {
+    if (event.target === accountDialog) {
+      resumeQuote = false;
+      accountDialog.close();
+    }
+  });
+
+  ensureAdmin().then(() => {
+    renderSession();
+    if (location.hash === "#panel" && currentUser() && currentUser().role === "administrador") {
+      document.querySelector("#panel").scrollIntoView();
+    }
+  });
+}
+
+function openAccount(mode, message) {
+  setAccountMode(mode);
+  showAccountError(message || "");
+  document.querySelector("#account-password").value = "";
+  document.querySelector("#account-confirm").value = "";
+  if (!accountDialog.open) accountDialog.showModal();
+  const focusTarget = mode === "register"
+    ? document.querySelector("#account-name")
+    : document.querySelector("#account-email");
+  if (mode !== "session") focusTarget.focus();
+}
+
+function setAccountMode(mode) {
+  accountMode = mode;
+  const register = mode === "register";
+  const session = mode === "session";
+  const user = currentUser();
+  document.querySelector("#account-title").textContent = session
+    ? "Tu cuenta"
+    : (resumeQuote ? "Para enviar tu cotización" : "Tu cuenta de cliente");
+  document.querySelector("#account-lead").textContent = session
+    ? `Sesión de ${user ? user.name : "cliente"}.`
+    : "Inicia sesión o crea tu cuenta de cliente. La cotización se envía con esa cuenta.";
+  document.querySelector("#account-tabs").hidden = session;
+  document.querySelector("#account-name-field").hidden = !register;
+  document.querySelector("#account-email-field").hidden = session;
+  document.querySelector("#account-password-field").hidden = session;
+  document.querySelector("#account-confirm-field").hidden = !register;
+  document.querySelector("#account-submit").hidden = session;
+  document.querySelector("#account-submit").textContent = register ? "Crear cuenta" : "Iniciar sesión";
+  document.querySelector("#account-logout").hidden = !session;
+  document.querySelector("#choose-login").classList.toggle("is-on", !register);
+  document.querySelector("#choose-register").classList.toggle("is-on", register);
+  document.querySelector("#account-password").autocomplete = register ? "new-password" : "current-password";
+}
+
+function showAccountError(message) {
+  const error = document.querySelector("#account-error");
+  error.hidden = !message;
+  error.textContent = message || "";
+}
+
+async function submitAccount() {
+  showAccountError("");
+  const email = document.querySelector("#account-email").value.trim().toLowerCase();
+  const password = document.querySelector("#account-password").value;
+  const name = document.querySelector("#account-name").value.trim();
+  const confirm = document.querySelector("#account-confirm").value;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    showAccountError("Escribe un correo válido.");
+    return;
+  }
+  if (password.length < 8) {
+    showAccountError("La contraseña debe tener al menos 8 caracteres.");
+    return;
+  }
+  const users = loadUsers();
+  if (!users) {
+    showAccountError("No se pudo leer las cuentas guardadas.");
+    return;
+  }
+
+  if (accountMode === "register") {
+    if (name.length < 2 || !/^[\p{L}\s'.-]{2,80}$/u.test(name)) {
+      showAccountError("Escribe tu nombre con letras.");
+      return;
+    }
+    if (password !== confirm) {
+      showAccountError("Las contraseñas no coinciden.");
+      return;
+    }
+    if (users.some((user) => user.email === email)) {
+      showAccountError("Ese correo ya tiene una cuenta. Inicia sesión.");
+      return;
+    }
+    const created = new Date();
+    const account = {
+      id: `CLI-${makeId(created).slice(4)}`,
+      name,
+      email,
+      passwordHash: await hashPassword(password, email),
+      role: "cliente",
+      createdAt: created.toISOString()
+    };
+    users.push(account);
+    saveUsers(users);
+    startSession(account);
+    return;
+  }
+
+  const match = users.find((user) => user.email === email);
+  if (!match || match.passwordHash !== await hashPassword(password, email)) {
+    showAccountError("Correo o contraseña incorrectos.");
+    return;
+  }
+  startSession(match);
+}
+
+function startSession(account) {
+  localStorage.setItem(SESSION_KEY, account.id);
+  accountDialog.close();
+  renderSession();
+  if (account.role === "administrador") {
+    document.querySelector("#panel").hidden = false;
+    renderPanel();
+    document.querySelector("#panel").scrollIntoView({ behavior: "smooth", block: "start" });
+    resumeQuote = false;
+    return;
+  }
+  const nameInput = document.querySelector("#name");
+  if (!nameInput.value.trim()) nameInput.value = account.name;
+  if (!resumeQuote) return;
+  const lead = validate();
+  resumeQuote = false;
+  if (lead) sendQuote(lead, account);
+}
+
+function logout() {
+  localStorage.removeItem(SESSION_KEY);
+  resumeQuote = false;
+  document.querySelector("#panel").hidden = true;
+  renderSession();
+}
+
+function renderSession() {
+  const user = currentUser();
+  const button = document.querySelector("#account-open");
+  const panelLink = document.querySelector("#panel-link");
+  const panel = document.querySelector("#panel");
+  const note = document.querySelector("#session-note");
+  const admin = Boolean(user && user.role === "administrador");
+  panelLink.hidden = !admin;
+  if (!admin) panel.hidden = true;
+  if (!user) {
+    button.textContent = "Cuenta";
+    note.textContent = "Para enviar la cotización inicia sesión o crea tu cuenta de cliente.";
+    return;
+  }
+  if (admin) {
+    button.textContent = "Salir";
+    panel.hidden = false;
+    note.textContent = "Estás en la sesión de administración. Para cotizar, entra con una cuenta de cliente.";
+    renderPanel();
+    return;
+  }
+  button.textContent = user.name.split(" ")[0];
+  note.textContent = `Sesión de ${user.name}. La cotización se enviará con tu cuenta.`;
+}
+
+function sendQuote(lead, user) {
+  lead.userId = user.id;
+  lead.userEmail = user.email;
+  lead.accountName = user.name;
+  const submitButton = document.querySelector("#submit-lead");
+  submitButton.disabled = true;
+  try {
+    const saved = storeLead(lead);
+    lastLead = saved.lead;
+    showSuccess(saved.lead, saved.reused);
+    prepareChannels(saved.lead);
+    track("lead_submit_success");
+    openChannel(whatsappUrl(saved.lead));
+    openChannel(emailUrl(saved.lead));
+    if (currentUser() && currentUser().role === "administrador") renderPanel();
+  } catch (error) {
+    showFailure(lead);
+    track("lead_form_error", { field: "storage" });
+  } finally {
+    submitButton.disabled = false;
+  }
+}
+
+function currentUser() {
+  try {
+    const id = localStorage.getItem(SESSION_KEY);
+    if (!id) return null;
+    const users = loadUsers();
+    if (!users) return null;
+    return users.find((user) => user.id === id) || null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function loadUsers() {
+  try {
+    const raw = localStorage.getItem(USERS_KEY);
+    if (!raw) return [];
+    const data = JSON.parse(raw);
+    return Array.isArray(data) ? data : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function saveUsers(users) {
+  const json = JSON.stringify(users);
+  localStorage.setItem(USERS_KEY, json);
+  if (localStorage.getItem(USERS_KEY) !== json) throw new Error("La cuenta no quedó guardada");
+}
+
+async function ensureAdmin() {
+  const users = loadUsers();
+  if (!users || users.some((user) => user.role === "administrador")) return;
+  users.push({
+    id: "ADM-KPC",
+    name: "Administración KPC",
+    email: ADMIN_EMAIL,
+    passwordHash: await hashPassword(ADMIN_PASSWORD, ADMIN_EMAIL),
+    role: "administrador",
+    createdAt: new Date().toISOString()
+  });
+  saveUsers(users);
+}
+
+async function hashPassword(password, email) {
+  const data = new TextEncoder().encode(`${email.toLowerCase()}|${password}|kpc-hardware`);
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function renderPanel() {
+  const leads = loadLeads() || [];
+  const users = (loadUsers() || []).filter((user) => user.role === "cliente");
+  const quotesOf = (user) => leads.filter((lead) => lead.userId === user.id);
+  const clients = users
+    .map((user) => ({ user, quotes: quotesOf(user), status: preferenceOf(quotesOf(user)) }))
+    .sort((a, b) => a.user.name.localeCompare(b.user.name, "es", { sensitivity: "base" })
+      || a.user.email.localeCompare(b.user.email, "es"));
+
+  document.querySelector("#stat-quotes").textContent = String(leads.length);
+  document.querySelector("#stat-clients").textContent = String(clients.length);
+  document.querySelector("#stat-preferred").textContent = String(clients.filter((item) => item.status.ok).length);
+
+  renderBars(document.querySelector("#chart-interest"), INTERESTS.map((label) => ({
+    label,
+    value: leads.filter((lead) => lead.interest === label).length
+  })).filter((row) => row.value > 0));
+  renderBars(document.querySelector("#chart-budget"), BUDGETS.map((label) => ({
+    label,
+    value: leads.filter((lead) => lead.budget === label).length
+  })).filter((row) => row.value > 0));
+  renderBars(document.querySelector("#chart-preference"), [
+    { label: "Preferenciales", value: clients.filter((item) => item.status.ok).length },
+    { label: "En seguimiento", value: clients.filter((item) => !item.status.ok).length }
+  ]);
+
+  const clientRows = document.querySelector("#client-rows");
+  clientRows.replaceChildren();
+  clients.forEach((item) => {
+    const row = document.createElement("tr");
+    const status = document.createElement("td");
+    const badge = document.createElement("span");
+    badge.className = item.status.ok ? "badge" : "badge is-plain";
+    badge.textContent = item.status.label;
+    if (item.status.detail) badge.title = item.status.detail;
+    status.appendChild(badge);
+    [item.user.name, item.user.email, String(item.quotes.length), topBudget(item.quotes) || "Sin cotizar"]
+      .forEach((value) => {
+        const cell = document.createElement("td");
+        cell.textContent = value;
+        row.appendChild(cell);
+      });
+    row.appendChild(status);
+    clientRows.appendChild(row);
+  });
+  document.querySelector("#clients-empty").hidden = clients.length > 0;
+  clientRows.closest(".table-wrap").hidden = clients.length === 0;
+
+  const quoteRows = document.querySelector("#quote-rows");
+  quoteRows.replaceChildren();
+  leads.slice().sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).forEach((lead) => {
+    const row = document.createElement("tr");
+    [lead.id, formatWhen(lead.createdAt), lead.accountName || lead.name, lead.phone, lead.interest, lead.level || "—", lead.budget]
+      .forEach((value) => {
+        const cell = document.createElement("td");
+        cell.textContent = value || "";
+        row.appendChild(cell);
+      });
+    quoteRows.appendChild(row);
+  });
+  document.querySelector("#quotes-empty").hidden = leads.length > 0;
+  quoteRows.closest(".table-wrap").hidden = leads.length === 0;
+}
+
+function preferenceOf(quotes) {
+  const high = quotes.some((quote) => quote.budget === "$1,800 a $2,500" || quote.budget === "Más de $2,500");
+  if (quotes.length >= 2 && high) return { ok: true, label: "Preferencial", detail: "Varias cotizaciones y presupuesto alto" };
+  if (quotes.length >= 2) return { ok: true, label: "Preferencial", detail: "2 o más cotizaciones" };
+  if (high) return { ok: true, label: "Preferencial", detail: "Presupuesto desde $1,800" };
+  if (!quotes.length) return { ok: false, label: "Sin cotizar", detail: "" };
+  return { ok: false, label: "En seguimiento", detail: "Todavía no aplica" };
+}
+
+function topBudget(quotes) {
+  return quotes.reduce((best, quote) => {
+    return (BUDGET_RANK[quote.budget] || 0) >= (BUDGET_RANK[best] || 0) ? quote.budget : best;
+  }, "");
+}
+
+function renderBars(container, rows) {
+  container.replaceChildren();
+  const max = Math.max(1, ...rows.map((row) => row.value));
+  if (rows.every((row) => row.value === 0)) {
+    const empty = document.createElement("p");
+    empty.className = "fine";
+    empty.textContent = "Sin registros todavía.";
+    container.appendChild(empty);
+    return;
+  }
+  rows.forEach((row, index) => {
+    const item = document.createElement("div");
+    item.className = "chart-row";
+    const label = document.createElement("span");
+    label.className = "chart-label";
+    label.textContent = row.label;
+    const track = document.createElement("span");
+    track.className = "chart-track";
+    const bar = document.createElement("span");
+    bar.className = "chart-bar";
+    bar.style.width = row.value ? `${Math.max(6, Math.round((row.value / max) * 100))}%` : "0";
+    bar.style.background = CHART_COLORS[index % CHART_COLORS.length];
+    const value = document.createElement("span");
+    value.className = "chart-value";
+    value.textContent = String(row.value);
+    track.appendChild(bar);
+    item.append(label, track, value);
+    container.appendChild(item);
+  });
+}
+
+function formatWhen(iso) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString("es-SV", { dateStyle: "short", timeStyle: "short" });
+}
+
 function track(name, extra) {
   window.dataLayer = window.dataLayer || [];
   const payload = { event: name };
@@ -669,3 +1074,5 @@ function track(name, extra) {
   if (extra && extra.field) payload.field = extra.field;
   window.dataLayer.push(payload);
 }
+
+setupAccounts();
