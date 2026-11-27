@@ -283,7 +283,7 @@ p { margin: 0 0 0.8rem; }
 
 .price-note { font-weight: 700; }
 
-.level-body .button { margin-top: 0.4rem; }
+.level-body .button { margin-top: 0.55rem; width: 100%; }
 
 .split {
   display: flex;

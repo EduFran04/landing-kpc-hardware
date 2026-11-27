@@ -20,7 +20,20 @@ const BUDGETS = [
   "Aún no lo sé"
 ];
 
-const LEVELS = ["Inicial", "Intermedio", "Avanzado", "Black 4", "Black 9", "Cotización personalizada"];
+const LEVELS = [
+  "Nivel inicial",
+  "Nivel intermedio",
+  "Nivel avanzado",
+  "Memoria RAM DDR5 32 GB",
+  "SSD NVMe 1 TB",
+  "RTX 4060 8 GB",
+  "Ryzen 7 5800X y placa B550",
+  "Ryzen 7 7700",
+  "Kingston FURY Beast DDR5",
+  "Samsung 990 PRO 1 TB",
+  "Monitor AOC 24 pulgadas",
+  "Monitor Gigabyte 27 pulgadas"
+];
 
 const form = document.querySelector("#lead-form");
 const statusBox = document.querySelector("#form-status");
@@ -172,11 +185,8 @@ function showLevelNote() {
     levelNote.textContent = "";
     return;
   }
-  const fromStore = selectedLevel === "Black 4" || selectedLevel === "Black 9" || selectedLevel === "Cotización personalizada";
   levelNote.hidden = false;
-  levelNote.textContent = fromStore
-    ? `Equipo elegido: ${selectedLevel}. Corresponde a una ficha de la tienda y el precio se confirma al cotizar.`
-    : `Ejemplo elegido: ${selectedLevel}. Es una referencia de la campaña y queda anotada en la solicitud.`;
+  levelNote.textContent = `Elegiste ${selectedLevel}. Queda anotado en la solicitud de esta página y el precio se confirma al cotizar.`;
 }
 
 function validate() {
