@@ -968,17 +968,18 @@ function renderPanel() {
   document.querySelector("#stat-clients").textContent = String(clients.length);
   document.querySelector("#stat-preferred").textContent = String(clients.filter((item) => item.status.ok).length);
 
-  renderBars(document.querySelector("#chart-interest"), INTERESTS.map((label) => ({
+  renderPies(document.querySelector("#chart-interest"), INTERESTS.map((label) => ({
     label,
     value: leads.filter((lead) => lead.interest === label).length
   })).filter((row) => row.value > 0));
-  renderBars(document.querySelector("#chart-budget"), BUDGETS.map((label) => ({
+  renderPies(document.querySelector("#chart-budget"), BUDGETS.map((label) => ({
     label,
     value: leads.filter((lead) => lead.budget === label).length
   })).filter((row) => row.value > 0));
-  renderBars(document.querySelector("#chart-preference"), [
+  renderPies(document.querySelector("#chart-preference"), [
     { label: "Preferenciales", value: clients.filter((item) => item.status.ok).length },
-    { label: "En seguimiento", value: clients.filter((item) => !item.status.ok).length }
+    { label: "En seguimiento", value: clients.filter((item) => !item.status.ok && item.quotes.length).length },
+    { label: "Sin cotizar", value: clients.filter((item) => !item.quotes.length).length }
   ]);
 
   const clientRows = document.querySelector("#client-rows");
@@ -1034,35 +1035,132 @@ function topBudget(quotes) {
   }, "");
 }
 
-function renderBars(container, rows) {
+function renderPies(container, rows) {
   container.replaceChildren();
-  const max = Math.max(1, ...rows.map((row) => row.value));
-  if (rows.every((row) => row.value === 0)) {
+  const drawn = rows.filter((row) => row.value > 0);
+  if (!drawn.length) {
     const empty = document.createElement("p");
     empty.className = "fine";
     empty.textContent = "Sin registros todavía.";
     container.appendChild(empty);
     return;
   }
-  rows.forEach((row, index) => {
-    const item = document.createElement("div");
-    item.className = "chart-row";
-    const label = document.createElement("span");
-    label.className = "chart-label";
-    label.textContent = row.label;
-    const track = document.createElement("span");
-    track.className = "chart-track";
-    const bar = document.createElement("span");
-    bar.className = "chart-bar";
-    bar.style.width = row.value ? `${Math.max(6, Math.round((row.value / max) * 100))}%` : "0";
-    bar.style.background = CHART_COLORS[index % CHART_COLORS.length];
-    const value = document.createElement("span");
-    value.className = "chart-value";
-    value.textContent = String(row.value);
-    track.appendChild(bar);
-    item.append(label, track, value);
-    container.appendChild(item);
+
+  const total = drawn.reduce((sum, row) => sum + row.value, 0);
+  let cursor = -Math.PI / 2;
+  const slices = drawn.map((row, index) => {
+    const sweep = (row.value / total) * Math.PI * 2;
+    const slice = {
+      label: row.label,
+      value: row.value,
+      color: CHART_COLORS[index % CHART_COLORS.length],
+      start: cursor,
+      end: cursor + sweep
+    };
+    cursor += sweep;
+    return slice;
   });
+
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 220 168");
+  svg.setAttribute("class", "pie3d");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", slices.map((slice) => `${slice.label} ${slice.value}`).join(", "));
+
+  const cx = 110;
+  const cy = 64;
+  const rx = 78;
+  const ry = 46;
+  const depth = 16;
+  const hole = 0.56;
+
+  const shadow = svgEl("ellipse");
+  shadow.setAttribute("cx", cx);
+  shadow.setAttribute("cy", cy + depth + 14);
+  shadow.setAttribute("rx", rx * 0.9);
+  shadow.setAttribute("ry", ry * 0.48);
+  shadow.setAttribute("fill", "rgba(0,0,0,.32)");
+  svg.appendChild(shadow);
+
+  slices.forEach((slice) => svg.appendChild(pieWall(slice, cx, cy, rx, ry, depth, hole)));
+  slices.forEach((slice) => svg.appendChild(pieTop(slice, cx, cy, rx, ry, hole)));
+
+  const legend = document.createElement("ul");
+  legend.className = "pie-legend";
+  const colorOf = new Map(slices.map((slice) => [slice.label, slice.color]));
+  rows.forEach((row) => {
+    const item = document.createElement("li");
+    const swatch = document.createElement("span");
+    swatch.className = "pie-swatch";
+    swatch.style.background = colorOf.get(row.label) || "rgba(246,244,251,.28)";
+    const name = document.createElement("span");
+    name.textContent = row.label;
+    const count = document.createElement("span");
+    count.className = "pie-count";
+    const percent = total ? Math.round((row.value / total) * 100) : 0;
+    count.textContent = row.value ? `${row.value} · ${percent}%` : "0";
+    item.append(swatch, name, count);
+    legend.appendChild(item);
+  });
+
+  container.append(svg, legend);
+}
+
+function piePoint(cx, cy, rx, ry, angle) {
+  return [cx + rx * Math.cos(angle), cy + ry * Math.sin(angle)];
+}
+
+function pieWall(slice, cx, cy, rx, ry, depth, hole) {
+  const sweep = slice.end - slice.start;
+  const side = shade(slice.color, 0.62);
+  const path = svgEl("path");
+  path.setAttribute("fill", side);
+  if (sweep >= Math.PI * 2 - 0.01) {
+    path.setAttribute("fill-rule", "evenodd");
+    path.setAttribute("d", pieRing(cx, cy + depth, rx, ry, rx * hole, ry * hole));
+    return path;
+  }
+  const [x0, y0] = piePoint(cx, cy, rx, ry, slice.start);
+  const [x1, y1] = piePoint(cx, cy, rx, ry, slice.end);
+  const large = sweep > Math.PI ? 1 : 0;
+  path.setAttribute("d", `M ${x0} ${y0} A ${rx} ${ry} 0 ${large} 1 ${x1} ${y1} L ${x1} ${y1 + depth} A ${rx} ${ry} 0 ${large} 0 ${x0} ${y0 + depth} Z`);
+  return path;
+}
+
+function pieTop(slice, cx, cy, rx, ry, hole) {
+  const sweep = slice.end - slice.start;
+  const path = svgEl("path");
+  path.setAttribute("fill", slice.color);
+  path.setAttribute("stroke", "rgba(255,255,255,.18)");
+  path.setAttribute("stroke-width", "0.6");
+  if (sweep >= Math.PI * 2 - 0.01) {
+    path.setAttribute("fill-rule", "evenodd");
+    path.setAttribute("d", pieRing(cx, cy, rx, ry, rx * hole, ry * hole));
+    return path;
+  }
+  const irx = rx * hole;
+  const iry = ry * hole;
+  const [ox0, oy0] = piePoint(cx, cy, rx, ry, slice.start);
+  const [ox1, oy1] = piePoint(cx, cy, rx, ry, slice.end);
+  const [ix0, iy0] = piePoint(cx, cy, irx, iry, slice.start);
+  const [ix1, iy1] = piePoint(cx, cy, irx, iry, slice.end);
+  const large = sweep > Math.PI ? 1 : 0;
+  path.setAttribute("d", `M ${ox0} ${oy0} A ${rx} ${ry} 0 ${large} 1 ${ox1} ${oy1} L ${ix1} ${iy1} A ${irx} ${iry} 0 ${large} 0 ${ix0} ${iy0} Z`);
+  return path;
+}
+
+function pieRing(cx, cy, rx, ry, irx, iry) {
+  return `M ${cx - rx} ${cy} A ${rx} ${ry} 0 1 1 ${cx + rx} ${cy} A ${rx} ${ry} 0 1 1 ${cx - rx} ${cy} M ${cx - irx} ${cy} A ${irx} ${iry} 0 1 0 ${cx + irx} ${cy} A ${irx} ${iry} 0 1 0 ${cx - irx} ${cy}`;
+}
+
+function svgEl(name) {
+  return document.createElementNS("http://www.w3.org/2000/svg", name);
+}
+
+function shade(hex, amount) {
+  const value = parseInt(hex.slice(1), 16);
+  const channel = (shift) => Math.round(((value >> shift) & 255) * amount);
+  return `rgb(${channel(16)}, ${channel(8)}, ${channel(0)})`;
 }
 
 function formatWhen(iso) {
