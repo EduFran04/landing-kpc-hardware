@@ -722,12 +722,21 @@ function setupAccounts() {
     }
   });
 
-  ensureAdmin().then(() => {
-    renderSession();
-    if (location.hash === "#panel" && currentUser() && currentUser().role === "administrador") {
-      document.querySelector("#panel").scrollIntoView();
-    }
+  document.querySelector("#detail-close").addEventListener("click", () => {
+    document.querySelector("#quote-detail").close();
   });
+  document.querySelector("#quote-detail").addEventListener("click", (event) => {
+    if (event.target.id === "quote-detail") event.currentTarget.close();
+  });
+
+  ensureAdmin()
+    .then(() => ensureSamples())
+    .then(() => {
+      renderSession();
+      if (location.hash === "#panel" && currentUser() && currentUser().role === "administrador") {
+        document.querySelector("#panel").scrollIntoView();
+      }
+    });
 }
 
 function openAccount(mode, message) {
@@ -935,6 +944,84 @@ function saveUsers(users) {
   if (localStorage.getItem(USERS_KEY) !== json) throw new Error("La cuenta no quedó guardada");
 }
 
+const SAMPLE_PASSWORD = "ClienteKPC26";
+const SAMPLE_CLIENTS = [
+  ["CLI-C01", "Camila Herrera", "camila.herrera@correo.com", "2026-11-18T14:10:00.000Z"],
+  ["CLI-C02", "Diego Molina", "diego.molina@correo.com", "2026-11-19T16:05:00.000Z"],
+  ["CLI-C03", "Valeria Cruz", "valeria.cruz@correo.com", "2026-11-20T13:40:00.000Z"],
+  ["CLI-C04", "Andrés Pineda", "andres.pineda@correo.com", "2026-11-21T18:15:00.000Z"],
+  ["CLI-C05", "Sofía Ramírez", "sofia.ramirez@correo.com", "2026-11-19T11:25:00.000Z"],
+  ["CLI-C06", "Luis Gómez", "luis.gomez@correo.com", "2026-11-23T15:50:00.000Z"],
+  ["CLI-C07", "Mariana Solís", "mariana.solis@correo.com", "2026-11-25T12:05:00.000Z"],
+  ["CLI-C08", "Pablo Quintanilla", "pablo.quintanilla@correo.com", "2026-11-22T17:30:00.000Z"],
+  ["CLI-C09", "Elena Vásquez", "elena.vasquez@correo.com", "2026-11-26T19:10:00.000Z"],
+  ["CLI-C10", "Ricardo Mejía", "ricardo.mejia@correo.com", "2026-11-20T09:45:00.000Z"],
+  ["CLI-C11", "Natalia Flores", "natalia.flores@correo.com", "2026-11-24T20:20:00.000Z"],
+  ["CLI-C12", "Jorge Castillo", "jorge.castillo@correo.com", "2026-11-26T10:12:00.000Z"]
+];
+
+const SAMPLE_QUOTES = [
+  ["KPC-20261118-C1A2", "2026-11-18T15:20:00.000Z", "CLI-C01", "Camila Herrera", "camila.herrera@correo.com", "+503 7011-2201", "PC gamer completa", "Más de $2,500", "Nivel avanzado", "Quiero el nivel avanzado con Ryzen 7 7800X3D y RTX 4070 Ti. Juego en 1440p y también edito video. El monitor de la foto no lo necesito, ya tengo uno.", true],
+  ["KPC-20261122-C1B4", "2026-11-22T19:05:00.000Z", "CLI-C01", "Camila Herrera", "camila.herrera@correo.com", "+503 7011-2201", "Actualización o componentes", "$1,200 a $1,800", "RTX 4060 8 GB", "Si el nivel avanzado se pasa de presupuesto, cotícenme solo la RTX 4060 para actualizar la PC que ya tengo.", false],
+  ["KPC-20261119-D2M8", "2026-11-19T16:40:00.000Z", "CLI-C02", "Diego Molina", "diego.molina@correo.com", "+503 7890-4412", "PC gamer completa", "$1,800 a $2,500", "Nivel intermedio", "Busco el nivel intermedio para jugar y hacer streams. ¿El gabinete y la fuente van incluidos en la cotización?", false],
+  ["KPC-20261120-V3C1", "2026-11-20T14:12:00.000Z", "CLI-C03", "Valeria Cruz", "valeria.cruz@correo.com", "+503 7204-8831", "Accesorios", "$800 a $1,200", "Monitor AOC 24 pulgadas", "Quiero el monitor AOC de 24 pulgadas, Full HD y 180 Hz, para acompañar el equipo que ya tengo.", true],
+  ["KPC-20261121-A4P6", "2026-11-21T18:48:00.000Z", "CLI-C04", "Andrés Pineda", "andres.pineda@correo.com", "+503 6102-3390", "Necesito asesoría", "Aún no lo sé", "", "No sé qué PC necesito. Juego casual y uso la computadora para la universidad. Quisiera que me orienten antes de elegir un rango.", false],
+  ["KPC-20261119-S5R3", "2026-11-19T11:55:00.000Z", "CLI-C05", "Sofía Ramírez", "sofia.ramirez@correo.com", "+503 7745-1028", "PC gamer completa", "Menos de $800", "Nivel inicial", "Quiero empezar con el nivel inicial. Mi presupuesto está por debajo de $800 y puedo esperar si hay que ajustar componentes.", true],
+  ["KPC-20261124-S5R9", "2026-11-24T13:18:00.000Z", "CLI-C05", "Sofía Ramírez", "sofia.ramirez@correo.com", "+503 7745-1028", "Actualización o componentes", "$800 a $1,200", "Memoria RAM DDR5 32 GB", "También me interesa la RAM DDR5 de 32 GB, pero confirmen si es compatible con el nivel inicial. Sé que esa plataforma usa DDR4.", false],
+  ["KPC-20261123-L6G2", "2026-11-23T16:22:00.000Z", "CLI-C06", "Luis Gómez", "luis.gomez@correo.com", "+503 6988-5510", "Actualización o componentes", "$1,200 a $1,800", "Ryzen 7 5800X y placa B550", "Quiero cotizar el Ryzen 7 5800X y la placa B550 por separado. Mi equipo actual usa DDR4, así que no quiero mezclarlo con RAM DDR5.", false],
+  ["KPC-20261125-M7S4", "2026-11-25T12:36:00.000Z", "CLI-C07", "Mariana Solís", "mariana.solis@correo.com", "+503 7550-9088", "PC gamer completa", "Más de $2,500", "Nivel avanzado", "Quiero el nivel avanzado completo. Confirmen si incluye mantenimiento de agencia por un año y qué cubre.", true],
+  ["KPC-20261122-P8Q7", "2026-11-22T17:58:00.000Z", "CLI-C08", "Pablo Quintanilla", "pablo.quintanilla@correo.com", "+503 6301-7744", "Accesorios", "$1,200 a $1,800", "Monitor Gigabyte 27 pulgadas", "Me interesa el monitor Gigabyte de 27 pulgadas, QHD y 180 Hz. ¿El precio es solo del monitor?", false],
+  ["KPC-20261120-R0M1", "2026-11-20T10:08:00.000Z", "CLI-C10", "Ricardo Mejía", "ricardo.mejia@correo.com", "+503 7844-2190", "Actualización o componentes", "$800 a $1,200", "SSD NVMe 1 TB", "Quiero el SSD NVMe de 1 TB para reemplazar el disco de mi PC. No necesito cambiar el resto todavía.", false],
+  ["KPC-20261126-R0M5", "2026-11-26T09:30:00.000Z", "CLI-C10", "Ricardo Mejía", "ricardo.mejia@correo.com", "+503 7844-2190", "Necesito asesoría", "Menos de $800", "Mantenimiento y soporte poscompra", "Quiero conocer el mantenimiento y soporte. ¿Aplica mantenimiento de agencia gratuito por un año? Quisiera confirmar cobertura y frecuencia.", true],
+  ["KPC-20261124-N1F8", "2026-11-24T20:44:00.000Z", "CLI-C11", "Natalia Flores", "natalia.flores@correo.com", "+503 7219-4405", "PC gamer completa", "$1,800 a $2,500", "Nivel intermedio", "Quiero cotizar el nivel intermedio, con Ryzen 7 7700, RTX 4060, 32 GB DDR5 y SSD de 1 TB. Lo quiero para jugar y editar fotos.", true],
+  ["KPC-20261126-J2C6", "2026-11-26T10:40:00.000Z", "CLI-C12", "Jorge Castillo", "jorge.castillo@correo.com", "+503 6455-1182", "PC gamer completa", "$800 a $1,200", "Nivel inicial", "", false]
+];
+
+async function ensureSamples() {
+  const users = loadUsers();
+  const leads = loadLeads();
+  if (!users || !leads) return;
+  let usersChanged = false;
+  for (const [id, name, email, createdAt] of SAMPLE_CLIENTS) {
+    if (users.some((user) => user.id === id || user.email === email)) continue;
+    users.push({
+      id,
+      name,
+      email,
+      passwordHash: await hashPassword(SAMPLE_PASSWORD, email),
+      role: "cliente",
+      createdAt
+    });
+    usersChanged = true;
+  }
+  if (usersChanged) saveUsers(users);
+
+  let leadsChanged = false;
+  for (const [id, createdAt, userId, name, email, phone, interest, budget, level, comment, promoConsent] of SAMPLE_QUOTES) {
+    if (leads.some((lead) => lead.id === id)) continue;
+    leads.push({
+      id,
+      createdAt,
+      name,
+      phone,
+      interest,
+      budget,
+      level,
+      comment,
+      promoConsent,
+      userId,
+      userEmail: email,
+      accountName: name,
+      source: "",
+      status: "nuevo",
+      whatsappOpenedAt: "",
+      emailOpenedAt: ""
+    });
+    leadsChanged = true;
+  }
+  if (leadsChanged) saveLeads(leads);
+}
+
 async function ensureAdmin() {
   const users = loadUsers();
   if (!users || users.some((user) => user.role === "administrador")) return;
@@ -986,6 +1073,7 @@ function renderPanel() {
   clientRows.replaceChildren();
   clients.forEach((item) => {
     const row = document.createElement("tr");
+    row.className = "is-openable";
     const status = document.createElement("td");
     const badge = document.createElement("span");
     badge.className = item.status.ok ? "badge" : "badge is-plain";
@@ -999,6 +1087,8 @@ function renderPanel() {
         row.appendChild(cell);
       });
     row.appendChild(status);
+    row.appendChild(detailCell(() => openClientDetail(item), `Ver solicitudes de ${item.user.name}`));
+    row.addEventListener("click", () => openClientDetail(item));
     clientRows.appendChild(row);
   });
   document.querySelector("#clients-empty").hidden = clients.length > 0;
@@ -1008,16 +1098,109 @@ function renderPanel() {
   quoteRows.replaceChildren();
   leads.slice().sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).forEach((lead) => {
     const row = document.createElement("tr");
+    row.className = "is-openable";
     [lead.id, formatWhen(lead.createdAt), lead.accountName || lead.name, lead.phone, lead.interest, lead.level || "—", lead.budget]
       .forEach((value) => {
         const cell = document.createElement("td");
         cell.textContent = value || "";
         row.appendChild(cell);
       });
+    row.appendChild(detailCell(() => openQuoteDetail(lead), `Ver solicitud ${lead.id}`));
+    row.addEventListener("click", () => openQuoteDetail(lead));
     quoteRows.appendChild(row);
   });
   document.querySelector("#quotes-empty").hidden = leads.length > 0;
   quoteRows.closest(".table-wrap").hidden = leads.length === 0;
+}
+
+function detailCell(open, label) {
+  const cell = document.createElement("td");
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "row-open";
+  button.textContent = "Ver";
+  button.setAttribute("aria-label", label);
+  button.addEventListener("click", (event) => {
+    event.stopPropagation();
+    open();
+  });
+  cell.appendChild(button);
+  return cell;
+}
+
+function openQuoteDetail(lead) {
+  const user = (loadUsers() || []).find((item) => item.id === lead.userId) || null;
+  showDetail(lead.accountName || lead.name, lead.id, [quoteCard(lead, user)]);
+}
+
+function openClientDetail(item) {
+  const quotes = item.quotes.slice().sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  const cards = quotes.length
+    ? quotes.map((lead) => quoteCard(lead, item.user))
+    : [emptyClientCard(item)];
+  showDetail(item.user.name, item.user.email, cards);
+}
+
+function showDetail(title, lead, cards) {
+  const dialog = document.querySelector("#quote-detail");
+  document.querySelector("#detail-title").textContent = title;
+  document.querySelector("#detail-lead").textContent = lead;
+  const body = document.querySelector("#detail-body");
+  body.replaceChildren(...cards);
+  if (!dialog.open) dialog.showModal();
+}
+
+function quoteCard(lead, user) {
+  const card = document.createElement("article");
+  card.className = "detail-card";
+  const list = document.createElement("dl");
+  list.className = "detail-list";
+  const fields = [
+    ["Referencia", lead.id],
+    ["Fecha", formatWhen(lead.createdAt)],
+    ["Cliente", lead.accountName || lead.name],
+    ["Correo", lead.userEmail || (user && user.email) || ""],
+    ["Teléfono", lead.phone],
+    ["Interés", lead.interest],
+    ["Producto", lead.level || "No indicó un producto"],
+    ["Presupuesto", lead.budget],
+    ["Promociones", lead.promoConsent ? "Sí, quiere recibir promociones" : "No"]
+  ];
+  fields.forEach(([label, value]) => {
+    const term = document.createElement("dt");
+    term.textContent = label;
+    const desc = document.createElement("dd");
+    desc.textContent = value || "—";
+    list.append(term, desc);
+  });
+  const commentTerm = document.createElement("dt");
+  commentTerm.textContent = "Comentarios";
+  const comment = document.createElement("dd");
+  comment.className = "detail-comment";
+  comment.textContent = (lead.comment || "").trim() || "No dejó comentarios.";
+  list.append(commentTerm, comment);
+  card.appendChild(list);
+  return card;
+}
+
+function emptyClientCard(item) {
+  const card = document.createElement("article");
+  card.className = "detail-card";
+  const list = document.createElement("dl");
+  list.className = "detail-list";
+  [["Correo", item.user.email], ["Estado", "Sin cotizar"]].forEach(([label, value]) => {
+    const term = document.createElement("dt");
+    term.textContent = label;
+    const desc = document.createElement("dd");
+    desc.textContent = value;
+    list.append(term, desc);
+  });
+  const note = document.createElement("dd");
+  note.className = "detail-comment";
+  note.textContent = "Esta cuenta todavía no envía una cotización.";
+  list.appendChild(note);
+  card.appendChild(list);
+  return card;
 }
 
 function preferenceOf(quotes) {

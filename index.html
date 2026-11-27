@@ -559,7 +559,7 @@
       <h3>Clientes preferenciales</h3>
       <div id="chart-preference" class="chart"></div>
       <h3>Clientes</h3>
-      <p class="fine">Ordenados por nombre.</p>
+      <p class="fine">Ordenados por nombre. En Ver se abre el comentario y los datos de cada solicitud.</p>
       <div class="table-wrap">
         <table>
           <thead>
@@ -569,6 +569,7 @@
               <th>Cotizaciones</th>
               <th>Presupuesto más alto</th>
               <th>Estado</th>
+              <th>Detalle</th>
             </tr>
           </thead>
           <tbody id="client-rows"></tbody>
@@ -587,6 +588,7 @@
               <th>Interés</th>
               <th>Producto</th>
               <th>Presupuesto</th>
+              <th>Detalle</th>
             </tr>
           </thead>
           <tbody id="quote-rows"></tbody>
@@ -597,6 +599,13 @@
       <button class="button button-secondary" id="panel-logout" type="button">Cerrar sesión</button>
     </section>
   </main>
+
+  <dialog id="quote-detail" class="account detail">
+    <button class="account-x" id="detail-close" type="button" aria-label="Cerrar">×</button>
+    <h2 id="detail-title">Solicitud</h2>
+    <p id="detail-lead" class="fine"></p>
+    <div id="detail-body"></div>
+  </dialog>
 
   <dialog id="account" class="account">
     <form id="account-form">
