@@ -736,6 +736,7 @@ function setupAccounts() {
     accountDialog.close();
   });
   document.querySelector("#panel-logout").addEventListener("click", logout);
+  setupPreferenceForm();
   accountForm.addEventListener("submit", (event) => {
     event.preventDefault();
     submitAccount();
@@ -1089,6 +1090,109 @@ async function hashPassword(password, email) {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+const PREFERENCE_KEY = "kpc-ya-estas-listo-preference";
+
+function defaultPreference() {
+  return {
+    useQuotes: true,
+    minQuotes: 2,
+    useBudget: true,
+    budgets: ["$1,800 a $2,500", "Más de $2,500"]
+  };
+}
+
+function loadPreference() {
+  const fallback = defaultPreference();
+  try {
+    const raw = localStorage.getItem(PREFERENCE_KEY);
+    if (!raw) return fallback;
+    const data = JSON.parse(raw);
+    const minQuotes = Math.min(20, Math.max(1, Number(data.minQuotes) || fallback.minQuotes));
+    const budgets = Array.isArray(data.budgets)
+      ? data.budgets.filter((item) => BUDGETS.includes(item))
+      : fallback.budgets;
+    return {
+      useQuotes: data.useQuotes !== false,
+      minQuotes,
+      useBudget: data.useBudget !== false,
+      budgets
+    };
+  } catch (error) {
+    return fallback;
+  }
+}
+
+function savePreference(rule) {
+  localStorage.setItem(PREFERENCE_KEY, JSON.stringify(rule));
+}
+
+function preferenceSummary(rule) {
+  const quotes = rule.useQuotes ? `envía ${rule.minQuotes} o más cotizaciones` : "";
+  const budget = rule.useBudget && rule.budgets.length
+    ? `alguna cotización tiene presupuesto ${rule.budgets.join(" o ")}`
+    : "";
+  const parts = [quotes, budget].filter(Boolean);
+  if (!parts.length) {
+    return "No hay un criterio activo. Nadie queda como preferencial hasta que actives una regla. El estado orienta el seguimiento y no aplica un descuento por sí solo.";
+  }
+  const joined = parts.length === 2 ? `${parts[0]}, o cuando ${parts[1]}` : parts[0];
+  return `Un cliente es preferencial cuando ${joined}. El estado orienta el seguimiento. No aplica un descuento por sí solo.`;
+}
+
+function setupPreferenceForm() {
+  const box = document.querySelector("#pref-budgets");
+  BUDGETS.forEach((label) => {
+    const wrap = document.createElement("label");
+    wrap.className = "check";
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.value = label;
+    input.dataset.prefBudget = "1";
+    const text = document.createElement("span");
+    text.textContent = label;
+    wrap.append(input, text);
+    box.appendChild(wrap);
+  });
+  document.querySelector("#pref-use-quotes").addEventListener("change", syncPreferenceFields);
+  document.querySelector("#pref-use-budget").addEventListener("change", syncPreferenceFields);
+  document.querySelector("#pref-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const minQuotes = Math.min(20, Math.max(1, Number(document.querySelector("#pref-min-quotes").value) || 1));
+    const budgets = Array.from(document.querySelectorAll("[data-pref-budget]:checked"), (input) => input.value);
+    savePreference({
+      useQuotes: document.querySelector("#pref-use-quotes").checked,
+      minQuotes,
+      useBudget: document.querySelector("#pref-use-budget").checked,
+      budgets
+    });
+    renderPanel();
+    const saved = document.querySelector("#pref-saved");
+    saved.hidden = false;
+  });
+}
+
+function fillPreferenceForm() {
+  const rule = loadPreference();
+  document.querySelector("#pref-use-quotes").checked = rule.useQuotes;
+  document.querySelector("#pref-min-quotes").value = String(rule.minQuotes);
+  document.querySelector("#pref-use-budget").checked = rule.useBudget;
+  document.querySelectorAll("[data-pref-budget]").forEach((input) => {
+    input.checked = rule.budgets.includes(input.value);
+  });
+  document.querySelector("#pref-summary").textContent = preferenceSummary(rule);
+  document.querySelector("#pref-saved").hidden = true;
+  syncPreferenceFields();
+}
+
+function syncPreferenceFields() {
+  const useQuotes = document.querySelector("#pref-use-quotes").checked;
+  const useBudget = document.querySelector("#pref-use-budget").checked;
+  document.querySelector("#pref-min-quotes").disabled = !useQuotes;
+  document.querySelectorAll("[data-pref-budget]").forEach((input) => {
+    input.disabled = !useBudget;
+  });
+}
+
 function renderPanel() {
   const leads = loadLeads() || [];
   const users = (loadUsers() || []).filter((user) => user.role === "cliente");
@@ -1098,6 +1202,7 @@ function renderPanel() {
     .sort((a, b) => a.user.name.localeCompare(b.user.name, "es", { sensitivity: "base" })
       || a.user.email.localeCompare(b.user.email, "es"));
 
+  fillPreferenceForm();
   document.querySelector("#stat-quotes").textContent = String(leads.length);
   document.querySelector("#stat-clients").textContent = String(clients.length);
   document.querySelector("#stat-preferred").textContent = String(clients.filter((item) => item.status.ok).length);
@@ -1251,10 +1356,12 @@ function emptyClientCard(item) {
 }
 
 function preferenceOf(quotes) {
-  const high = quotes.some((quote) => quote.budget === "$1,800 a $2,500" || quote.budget === "Más de $2,500");
-  if (quotes.length >= 2 && high) return { ok: true, label: "Preferencial", detail: "Varias cotizaciones y presupuesto alto" };
-  if (quotes.length >= 2) return { ok: true, label: "Preferencial", detail: "2 o más cotizaciones" };
-  if (high) return { ok: true, label: "Preferencial", detail: "Presupuesto desde $1,800" };
+  const rule = loadPreference();
+  const byCount = rule.useQuotes && quotes.length >= rule.minQuotes;
+  const byBudget = rule.useBudget && quotes.some((quote) => rule.budgets.includes(quote.budget));
+  if (byCount && byBudget) return { ok: true, label: "Preferencial", detail: "Cantidad de cotizaciones y presupuesto" };
+  if (byCount) return { ok: true, label: "Preferencial", detail: `${rule.minQuotes} o más cotizaciones` };
+  if (byBudget) return { ok: true, label: "Preferencial", detail: "Presupuesto dentro del rango configurado" };
   if (!quotes.length) return { ok: false, label: "Sin cotizar", detail: "" };
   return { ok: false, label: "En seguimiento", detail: "Todavía no aplica" };
 }

@@ -551,7 +551,26 @@
           <span>Preferenciales</span>
         </article>
       </div>
-      <p class="fine">Un cliente es preferencial cuando envía 2 o más cotizaciones, o cuando alguna tiene un presupuesto desde $1,800. El estado orienta el seguimiento. No aplica un descuento por sí solo.</p>
+      <section class="pref-config">
+        <h3>Criterio de cliente preferencial</h3>
+        <p class="fine" id="pref-summary"></p>
+        <form id="pref-form" class="pref-form">
+          <label class="check">
+            <input id="pref-use-quotes" type="checkbox">
+            <span>Por cantidad de cotizaciones</span>
+          </label>
+          <label class="pref-count" for="pref-min-quotes">Mínimo de cotizaciones
+            <input id="pref-min-quotes" type="number" min="1" max="20" value="2">
+          </label>
+          <label class="check">
+            <input id="pref-use-budget" type="checkbox">
+            <span>Por presupuesto. Marca los rangos que cuentan.</span>
+          </label>
+          <div class="pref-budgets" id="pref-budgets"></div>
+          <button class="button button-primary" type="submit">Guardar criterio</button>
+          <p class="fine" id="pref-saved" hidden>Criterio guardado. La lista y las gráficas ya usan esta regla.</p>
+        </form>
+      </section>
       <div class="chart-grid">
         <section>
           <h3>Por interés</h3>
