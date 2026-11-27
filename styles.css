@@ -743,6 +743,45 @@ textarea {
 
 .phone-row input { flex: 1; }
 
+.secret { position: relative; }
+
+.secret input { padding-right: 3rem; }
+
+.eye {
+  position: absolute;
+  top: 50%;
+  right: 0.3rem;
+  transform: translateY(-50%);
+  width: 2.4rem;
+  height: 2.4rem;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.eye:hover,
+.eye:focus-visible { color: var(--ink); }
+
+.eye svg {
+  width: 1.35rem;
+  height: 1.35rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.eye .is-off { display: none; }
+
+.eye.is-shown .is-on { display: none; }
+
+.eye.is-shown .is-off { display: block; }
+
 .check {
   display: flex;
   gap: 0.7rem;

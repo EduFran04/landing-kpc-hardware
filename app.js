@@ -724,6 +724,9 @@ function setupAccounts() {
   document.querySelector("#account-switch").addEventListener("click", () => {
     setAccountMode(accountMode === "register" ? "login" : "register");
   });
+  document.querySelectorAll(".eye").forEach((button) => {
+    button.addEventListener("click", () => togglePassword(button));
+  });
   document.querySelector("#account-close").addEventListener("click", () => {
     resumeQuote = false;
     accountDialog.close();
@@ -796,6 +799,27 @@ function setAccountMode(mode) {
   document.querySelector("#account-switch").textContent = register ? "Iniciar sesión" : "Crear cuenta";
   document.querySelector("#account-logout").hidden = !session;
   document.querySelector("#account-password").autocomplete = register ? "new-password" : "current-password";
+  hidePasswords();
+}
+
+function togglePassword(button) {
+  const input = document.getElementById(button.getAttribute("data-eye"));
+  const shown = input.type === "password";
+  input.type = shown ? "text" : "password";
+  button.classList.toggle("is-shown", shown);
+  button.setAttribute("aria-pressed", shown ? "true" : "false");
+  button.setAttribute("aria-label", shown ? "Ocultar contraseña" : "Mostrar contraseña");
+}
+
+function hidePasswords() {
+  document.querySelectorAll(".eye").forEach((button) => {
+    const input = document.getElementById(button.getAttribute("data-eye"));
+    if (!input) return;
+    input.type = "password";
+    button.classList.remove("is-shown");
+    button.setAttribute("aria-pressed", "false");
+    button.setAttribute("aria-label", "Mostrar contraseña");
+  });
 }
 
 function showAccountError(message) {
