@@ -20,7 +20,7 @@ const BUDGETS = [
   "Aún no lo sé"
 ];
 
-const LEVELS = ["Inicial", "Intermedio", "Avanzado"];
+const LEVELS = ["Inicial", "Intermedio", "Avanzado", "Black 4", "Black 9", "Cotización personalizada"];
 
 const form = document.querySelector("#lead-form");
 const statusBox = document.querySelector("#form-status");
@@ -72,9 +72,10 @@ document.querySelectorAll("[data-cta]").forEach((link) => {
 document.querySelectorAll("[data-level]").forEach((button) => {
   button.addEventListener("click", () => {
     selectedLevel = button.getAttribute("data-level");
-    setInterest("PC gamer completa");
+    const interest = button.getAttribute("data-interest") || "PC gamer completa";
+    setInterest(interest);
     showLevelNote();
-    track("product_interest_select", { interest: "PC gamer completa", level: selectedLevel });
+    track("product_interest_select", { interest: interest, level: selectedLevel });
     document.querySelector("#cotizar").scrollIntoView({ behavior: "smooth", block: "start" });
   });
 });
@@ -171,8 +172,11 @@ function showLevelNote() {
     levelNote.textContent = "";
     return;
   }
+  const fromStore = selectedLevel === "Black 4" || selectedLevel === "Black 9" || selectedLevel === "Cotización personalizada";
   levelNote.hidden = false;
-  levelNote.textContent = `Ejemplo elegido: ${selectedLevel}. Es una referencia de la campaña y queda anotada en la solicitud.`;
+  levelNote.textContent = fromStore
+    ? `Equipo elegido: ${selectedLevel}. Corresponde a una ficha de la tienda y el precio se confirma al cotizar.`
+    : `Ejemplo elegido: ${selectedLevel}. Es una referencia de la campaña y queda anotada en la solicitud.`;
 }
 
 function validate() {
