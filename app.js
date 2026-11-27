@@ -36,13 +36,6 @@ const PRODUCT_COMMENTS = {
   "Mantenimiento y soporte poscompra": "Quiero conocer el mantenimiento y soporte que incluye mi configuración. ¿Aplica mantenimiento de agencia gratuito por un año? Quisiera confirmar cobertura, frecuencia y condiciones."
 };
 
-const INTEREST_LINES = {
-  "PC gamer completa": "Quiero cotizar una PC gamer completa.",
-  "Actualización o componentes": "Quiero cotizar una actualización o componentes para mi equipo.",
-  "Accesorios": "Quiero cotizar accesorios.",
-  "Necesito asesoría": "Necesito asesoría para elegir un equipo según mi uso y presupuesto."
-};
-
 const LEVELS = [
   "Nivel inicial",
   "Nivel intermedio",
@@ -383,66 +376,58 @@ function prepareChannels(lead) {
   document.querySelector("#send-email").href = emailUrl(lead);
 }
 
-function requestText(lead) {
-  const comment = (lead.comment || "").trim();
-  const product = lead.level ? PRODUCT_COMMENTS[lead.level] : "";
-  if (comment && product && !mentionsProduct(comment, lead.level)) {
-    return `${product} ${comment}`;
-  }
-  if (comment) return comment;
-  if (product) return product;
-  return INTEREST_LINES[lead.interest] || "Quiero cotizar un equipo.";
-}
-
-function mentionsProduct(comment, level) {
-  const haystack = comment.toLowerCase();
-  return level.toLowerCase().split(/\s+/).some((word) => word.length > 3 && haystack.includes(word));
-}
-
-function messageText(lead) {
-  const lines = [
-    "Hola, KPC Hardware.",
-    "",
-    `Soy ${lead.name}. ${requestText(lead)}`,
-    "",
-    `Teléfono: ${lead.phone}`,
-    `Presupuesto: ${lead.budget}`,
-    `Referencia: ${lead.id}`
-  ];
-  if (lead.userEmail) lines.push(`Cuenta: ${lead.userEmail}`);
-  if (lead.promoConsent) lines.push("", "También quiero recibir promociones.");
-  lines.push("", "Gracias.");
-  return lines.join("\n");
-}
-
-function emailBody(lead) {
+function quoteMessage(lead) {
   if (!lead || !lead.name) {
     return [
-      "Hola,",
+      "Hola, KPC Hardware.",
       "",
-      "Quiero cotizar un equipo con KPC Hardware.",
+      "Quiero cotizar un equipo. Les dejo los datos del formulario.",
       "",
       "Nombre:",
       "Teléfono:",
+      "Correo:",
+      "Producto de interés:",
+      "Producto:",
       "Presupuesto:",
+      "Promociones:",
+      "",
+      "Comentarios:",
       "",
       "Gracias."
     ].join("\n");
   }
 
+  const comment = (lead.comment || "").trim();
+  const productLine = lead.level ? (PRODUCT_COMMENTS[lead.level] || "") : "";
   const lines = [
-    "Hola,",
+    "Hola, KPC Hardware.",
     "",
-    `Soy ${lead.name}. ${requestText(lead)}`,
+    `Soy ${lead.name}. Quiero cotizar con ustedes y les dejo todos los datos del formulario.`,
     "",
-    `Teléfono: ${lead.phone}`,
-    `Presupuesto: ${lead.budget}`,
-    `Referencia: ${lead.id}`
+    `Nombre: ${lead.name}`,
+    `Teléfono: ${lead.phone || "—"}`
   ];
-  if (lead.userEmail) lines.push(`Cuenta: ${lead.userEmail}`);
-  if (lead.promoConsent) lines.push("", "También quiero recibir promociones.");
-  lines.push("", "Gracias.");
+  if (lead.userEmail) lines.push(`Correo: ${lead.userEmail}`);
+  lines.push(
+    `Producto de interés: ${lead.interest || "—"}`,
+    `Producto: ${lead.level || "No indiqué un producto"}`
+  );
+  if (productLine && productLine !== comment) lines.push(`Configuración: ${productLine}`);
+  lines.push(
+    `Presupuesto: ${lead.budget || "—"}`,
+    `Promociones: ${lead.promoConsent ? "Sí, quiero recibir promociones" : "No"}`
+  );
+  if (lead.id && lead.id !== "sin-registro") lines.push(`Referencia: ${lead.id}`);
+  lines.push("", "Comentarios:", comment || "Sin comentarios adicionales.", "", "Gracias.");
   return lines.join("\n");
+}
+
+function messageText(lead) {
+  return quoteMessage(lead);
+}
+
+function emailBody(lead) {
+  return quoteMessage(lead);
 }
 
 function whatsappUrl(lead) {
