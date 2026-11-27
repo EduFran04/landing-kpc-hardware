@@ -120,6 +120,11 @@ form.addEventListener("focusin", () => {
   track("lead_form_start");
 });
 
+bindMask(document.querySelector("#name"), maskName);
+bindMask(document.querySelector("#phone"), maskPhone);
+bindMask(document.querySelector("#account-name"), maskName);
+bindMask(document.querySelector("#account-email"), maskEmail);
+
 interestSelect.addEventListener("change", () => {
   if (interestSelect.value) {
     track("product_interest_select", { interest: interestSelect.value });
@@ -172,6 +177,38 @@ function readCampaignSource() {
   } catch (error) {
     return fromUrl;
   }
+}
+
+function bindMask(input, mask) {
+  if (!input) return;
+  input.addEventListener("input", () => {
+    const caret = input.selectionStart || 0;
+    const next = mask(input.value);
+    if (next === input.value) return;
+    const caretAt = mask(input.value.slice(0, caret)).length;
+    input.value = next;
+    input.setSelectionRange(caretAt, caretAt);
+  });
+}
+
+function maskName(value) {
+  return String(value)
+    .replace(/[^\p{L}\s'.-]/gu, "")
+    .replace(/^\s+/, "")
+    .replace(/\s{2,}/g, " ")
+    .slice(0, 80);
+}
+
+function maskPhone(value) {
+  let digits = String(value).replace(/\D/g, "");
+  if (digits.startsWith("503") && digits.length > 8) digits = digits.slice(3);
+  digits = digits.slice(0, 8);
+  if (digits.length <= 4) return digits;
+  return `${digits.slice(0, 4)} ${digits.slice(4)}`;
+}
+
+function maskEmail(value) {
+  return String(value).replace(/\s/g, "").toLowerCase().slice(0, 120);
 }
 
 function setInterest(value) {
@@ -857,6 +894,7 @@ function renderSession() {
   const panel = document.querySelector("#panel");
   const note = document.querySelector("#session-note");
   const admin = Boolean(user && user.role === "administrador");
+  document.body.classList.toggle("is-admin", admin);
   panelLink.hidden = !admin;
   if (!admin) panel.hidden = true;
   if (!user) {

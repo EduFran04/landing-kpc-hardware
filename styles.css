@@ -880,6 +880,28 @@ textarea {
 
 [hidden] { display: none !important; }
 
+body.is-admin .campaign-line,
+body.is-admin .menu-toggle,
+body.is-admin .header-cta,
+body.is-admin .nav-panel,
+body.is-admin .nav > a,
+body.is-admin .site-footer,
+body.is-admin main > :not(#panel) {
+  display: none !important;
+}
+
+body.is-admin .nav {
+  display: flex;
+  position: static;
+  flex-direction: row;
+  margin-left: auto;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+body.is-admin #panel { padding-top: 1.5rem; }
+
 .account {
   position: fixed;
   top: 50%;
