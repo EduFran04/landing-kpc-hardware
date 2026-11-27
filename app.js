@@ -1,5 +1,5 @@
 const WHATSAPP_NUMBER = "50378298458";
-const EMAIL_TO = "Pamelanieto17@gmail.com";
+const EMAIL_TO = "kpchardwaresvhardwaresv@gmail.com";
 const STORAGE_KEY = "kpc-ya-estas-listo-leads";
 const UTM_KEY = "kpc-utm";
 const DEDUPE_MS = 3 * 60 * 1000;
@@ -463,6 +463,109 @@ function downloadJson(filename, data) {
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
+}
+
+setupShowcase();
+setupImageZoom();
+
+function setupShowcase() {
+  const showcase = document.querySelector("#showcase");
+  if (!showcase) return;
+
+  const slides = Array.from(showcase.querySelectorAll(".showcase-slide"));
+  const thumbs = showcase.querySelector(".showcase-thumbs");
+  let index = Math.max(0, slides.findIndex((slide) => slide.classList.contains("is-active")));
+
+  slides.forEach((slide, slideIndex) => {
+    const source = slide.querySelector("img");
+    const title = slide.querySelector("h3");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "showcase-thumb";
+    button.setAttribute("role", "tab");
+    button.setAttribute("aria-label", title ? title.textContent : "Producto");
+    const thumb = document.createElement("img");
+    thumb.src = source ? source.src : "";
+    thumb.alt = "";
+    button.appendChild(thumb);
+    button.addEventListener("click", () => showSlide(slideIndex, true));
+    thumbs.appendChild(button);
+  });
+
+  showcase.addEventListener("click", (event) => {
+    if (event.target.closest(".showcase-prev")) showSlide(index - 1, true);
+    if (event.target.closest(".showcase-next")) showSlide(index + 1, true);
+  });
+
+  showcase.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      showSlide(index - 1, true);
+    }
+    if (event.key === "ArrowRight") {
+      event.preventDefault();
+      showSlide(index + 1, true);
+    }
+  });
+
+  let swipe = null;
+  const stage = showcase.querySelector(".showcase-slides");
+  stage.addEventListener("pointerdown", (event) => {
+    if (event.pointerType === "mouse" || event.target.closest("button, a")) return;
+    swipe = { x: event.clientX, y: event.clientY };
+  });
+  stage.addEventListener("pointerup", (event) => {
+    if (!swipe) return;
+    const dx = event.clientX - swipe.x;
+    const dy = event.clientY - swipe.y;
+    swipe = null;
+    if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy)) return;
+    showSlide(index + (dx < 0 ? 1 : -1), true);
+  });
+
+  showSlide(index, false);
+
+  function showSlide(next, moveThumb) {
+    index = (next + slides.length) % slides.length;
+    slides.forEach((slide, slideIndex) => {
+      slide.classList.toggle("is-active", slideIndex === index);
+    });
+    const buttons = thumbs.querySelectorAll(".showcase-thumb");
+    buttons.forEach((button, slideIndex) => {
+      const active = slideIndex === index;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    if (moveThumb && buttons[index]) {
+      buttons[index].scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+    }
+  }
+}
+
+function setupImageZoom() {
+  const finePointer = window.matchMedia("(pointer: fine)").matches;
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!finePointer || reduceMotion) return;
+
+  document.querySelectorAll(".zoom-frame").forEach((frame) => {
+    const img = frame.querySelector("img");
+    if (!img) return;
+    const scale = frame.getAttribute("data-zoom") || "1.6";
+
+    frame.addEventListener("mousemove", (event) => {
+      if (event.target.closest(".showcase-arrow")) return;
+      const rect = frame.getBoundingClientRect();
+      const x = ((event.clientX - rect.left) / rect.width) * 100;
+      const y = ((event.clientY - rect.top) / rect.height) * 100;
+      img.style.transformOrigin = x + "% " + y + "%";
+      img.style.transform = "scale(" + scale + ")";
+    });
+
+    frame.addEventListener("mouseleave", () => {
+      img.style.transformOrigin = "";
+      img.style.transform = "";
+    });
+  });
 }
 
 function track(name, extra) {
