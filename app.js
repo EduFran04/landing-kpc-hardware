@@ -467,6 +467,7 @@ function downloadJson(filename, data) {
 
 setupShowcase();
 setupImageZoom();
+setupSectionNav();
 
 function setupShowcase() {
   const showcase = document.querySelector("#showcase");
@@ -490,6 +491,14 @@ function setupShowcase() {
     button.appendChild(thumb);
     button.addEventListener("click", () => showSlide(slideIndex, true));
     thumbs.appendChild(button);
+
+    const frame = slide.querySelector(".zoom-frame");
+    if (frame) {
+      frame.addEventListener("click", (event) => {
+        if (event.target.closest("button, a")) return;
+        if (slideIndex !== index) showSlide(slideIndex, true);
+      });
+    }
   });
 
   showcase.addEventListener("click", (event) => {
@@ -527,19 +536,53 @@ function setupShowcase() {
 
   function showSlide(next, moveThumb) {
     index = (next + slides.length) % slides.length;
+    const previous = (index - 1 + slides.length) % slides.length;
+    const following = (index + 1) % slides.length;
     slides.forEach((slide, slideIndex) => {
       slide.classList.toggle("is-active", slideIndex === index);
+      slide.classList.toggle("is-prev", slideIndex === previous);
+      slide.classList.toggle("is-next", slideIndex === following);
+      const frame = slide.querySelector(".zoom-frame");
+      if (frame) frame.setAttribute("aria-hidden", slideIndex === index ? "false" : "true");
     });
     const buttons = thumbs.querySelectorAll(".showcase-thumb");
     buttons.forEach((button, slideIndex) => {
       const active = slideIndex === index;
       button.classList.toggle("is-active", active);
       button.setAttribute("aria-selected", active ? "true" : "false");
+      if (active) button.setAttribute("aria-current", "true");
+      else button.removeAttribute("aria-current");
     });
     if (moveThumb && buttons[index]) {
       buttons[index].scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
     }
   }
+}
+
+function setupSectionNav() {
+  const links = Array.from(document.querySelectorAll(".nav a[href^='#']"));
+  const sections = links
+    .map((link) => document.querySelector(link.getAttribute("href")))
+    .filter(Boolean);
+  if (!links.length || !sections.length) return;
+
+  const mark = () => {
+    const header = document.querySelector(".site-header");
+    const line = (header ? header.offsetHeight : 0) + 32;
+    let current = null;
+    sections.forEach((section) => {
+      if (section.getBoundingClientRect().top <= line) current = section;
+    });
+    links.forEach((link) => {
+      const on = current && link.getAttribute("href") === "#" + current.id;
+      if (on) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    });
+  };
+
+  mark();
+  document.addEventListener("scroll", mark, { passive: true });
+  window.addEventListener("resize", mark);
 }
 
 function setupImageZoom() {
@@ -554,6 +597,7 @@ function setupImageZoom() {
 
     frame.addEventListener("mousemove", (event) => {
       if (event.target.closest(".showcase-arrow")) return;
+      if (frame.closest("#showcase") && !frame.closest(".showcase-slide.is-active")) return;
       const rect = frame.getBoundingClientRect();
       const x = ((event.clientX - rect.left) / rect.width) * 100;
       const y = ((event.clientY - rect.top) / rect.height) * 100;

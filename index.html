@@ -25,8 +25,8 @@
       <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="menu">Menú</button>
       <nav id="menu" class="nav" aria-label="Secciones">
         <a href="#galeria">Galería</a>
-        <a href="#equipos">Equipos</a>
         <a href="#beneficios">Beneficios</a>
+        <a href="#equipos">Equipos</a>
         <a href="#cotizar">Cotizar</a>
       </nav>
       <a class="button button-primary header-cta" href="#cotizar">Cotiza tu próximo equipo</a>
@@ -63,15 +63,15 @@
     <section class="section wrap" id="galeria" aria-roledescription="carrusel" aria-label="Productos de la campaña">
       <header class="section-head">
         <h2>Mira los productos de cerca</h2>
-        <p>Este recorrido es aparte de las fichas de abajo. Acerca el cursor a la imagen para ampliarla. Elegir uno prepara la cotización en esta página.</p>
+        <p>Este recorrido es aparte de las fichas de abajo. La pieza del centro es la que estás viendo; las de los lados son la anterior y la siguiente. Acerca el cursor al centro para ampliarla.</p>
       </header>
       <div class="showcase" id="showcase">
-        <div class="showcase-slides">
+        <div class="coverflow">
+          <button class="showcase-arrow showcase-prev" type="button" aria-label="Producto anterior"><span aria-hidden="true">‹</span></button>
+          <div class="showcase-slides">
           <article class="showcase-slide is-active">
             <figure class="frame zoom-frame" data-zoom="1.85">
               <img src="assets/pc-inicial.jpg" width="900" height="1125" alt="Configuración de campaña para iniciarse en gaming, con Ryzen 5 5600 y RTX 3050.">
-              <button class="showcase-arrow showcase-prev" type="button" aria-label="Producto anterior"><span aria-hidden="true">‹</span></button>
-              <button class="showcase-arrow showcase-next" type="button" aria-label="Producto siguiente"><span aria-hidden="true">›</span></button>
             </figure>
             <div class="showcase-copy">
               <p class="eyebrow">Producto 1 de 7</p>
@@ -85,8 +85,6 @@
           <article class="showcase-slide">
             <figure class="frame zoom-frame" data-zoom="1.85">
               <img src="assets/pc-intermedio.jpg" width="900" height="1125" alt="Configuración de campaña para jugar y crear, con Ryzen 7 7700 y RTX 4060.">
-              <button class="showcase-arrow showcase-prev" type="button" aria-label="Producto anterior"><span aria-hidden="true">‹</span></button>
-              <button class="showcase-arrow showcase-next" type="button" aria-label="Producto siguiente"><span aria-hidden="true">›</span></button>
             </figure>
             <div class="showcase-copy">
               <p class="eyebrow">Producto 2 de 7</p>
@@ -99,8 +97,6 @@
           <article class="showcase-slide">
             <figure class="frame zoom-frame" data-zoom="1.85">
               <img src="assets/pc-avanzado.jpg" width="900" height="1125" alt="Configuración de campaña con Ryzen 7 7800X3D, RTX 4070 Ti y SSD NVMe de 2 TB.">
-              <button class="showcase-arrow showcase-prev" type="button" aria-label="Producto anterior"><span aria-hidden="true">‹</span></button>
-              <button class="showcase-arrow showcase-next" type="button" aria-label="Producto siguiente"><span aria-hidden="true">›</span></button>
             </figure>
             <div class="showcase-copy">
               <p class="eyebrow">Producto 3 de 7</p>
@@ -114,8 +110,6 @@
           <article class="showcase-slide">
             <figure class="frame zoom-frame" data-zoom="1.85">
               <img src="assets/ram-ssd.jpg" width="900" height="985" alt="Pieza de campaña con memoria DDR5 y un SSD NVMe. Son dos productos distintos.">
-              <button class="showcase-arrow showcase-prev" type="button" aria-label="Producto anterior"><span aria-hidden="true">‹</span></button>
-              <button class="showcase-arrow showcase-next" type="button" aria-label="Producto siguiente"><span aria-hidden="true">›</span></button>
             </figure>
             <div class="showcase-copy">
               <p class="eyebrow">Producto 4 de 7</p>
@@ -129,8 +123,6 @@
           <article class="showcase-slide">
             <figure class="frame zoom-frame" data-zoom="1.85">
               <img src="assets/rtx-4060.jpg" width="900" height="985" alt="Tarjeta gráfica RTX 4060 de 8 GB GDDR6 en una pieza de campaña.">
-              <button class="showcase-arrow showcase-prev" type="button" aria-label="Producto anterior"><span aria-hidden="true">‹</span></button>
-              <button class="showcase-arrow showcase-next" type="button" aria-label="Producto siguiente"><span aria-hidden="true">›</span></button>
             </figure>
             <div class="showcase-copy">
               <p class="eyebrow">Producto 5 de 7</p>
@@ -143,8 +135,6 @@
           <article class="showcase-slide">
             <figure class="frame zoom-frame" data-zoom="1.85">
               <img src="assets/cpu-placa.jpg" width="900" height="985" alt="Ryzen 7 5800X y placa B550 ATX para memoria DDR4.">
-              <button class="showcase-arrow showcase-prev" type="button" aria-label="Producto anterior"><span aria-hidden="true">‹</span></button>
-              <button class="showcase-arrow showcase-next" type="button" aria-label="Producto siguiente"><span aria-hidden="true">›</span></button>
             </figure>
             <div class="showcase-copy">
               <p class="eyebrow">Producto 6 de 7</p>
@@ -157,8 +147,6 @@
           <article class="showcase-slide">
             <figure class="frame zoom-frame" data-zoom="1.85">
               <img src="assets/componentes.jpg" width="900" height="900" alt="Pieza de mejoras con RTX 4060, Ryzen 7 7700, Kingston FURY y Samsung 990 PRO.">
-              <button class="showcase-arrow showcase-prev" type="button" aria-label="Producto anterior"><span aria-hidden="true">‹</span></button>
-              <button class="showcase-arrow showcase-next" type="button" aria-label="Producto siguiente"><span aria-hidden="true">›</span></button>
             </figure>
             <div class="showcase-copy">
               <p class="eyebrow">Producto 7 de 7</p>
@@ -170,6 +158,8 @@
               <button class="button button-secondary" type="button" data-level="Samsung 990 PRO 1 TB" data-interest="Actualización o componentes">Consultar SSD Samsung</button>
             </div>
           </article>
+          </div>
+          <button class="showcase-arrow showcase-next" type="button" aria-label="Producto siguiente"><span aria-hidden="true">›</span></button>
         </div>
         <div class="showcase-thumbs" role="tablist" aria-label="Elegir producto"></div>
       </div>
