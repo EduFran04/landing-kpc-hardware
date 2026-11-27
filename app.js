@@ -354,16 +354,52 @@ function messageText(lead) {
   return lines.join("\n");
 }
 
+function emailBody(lead) {
+  if (!lead || !lead.name) {
+    return [
+      "Hola,",
+      "",
+      "Quiero cotizar un equipo con KPC Hardware.",
+      "",
+      "Nombre:",
+      "Teléfono:",
+      "Interés:",
+      "Presupuesto:",
+      "",
+      "Gracias."
+    ].join("\n");
+  }
+
+  const lines = [
+    "Hola,",
+    "",
+    "Dejo mis datos para cotizar un equipo con KPC Hardware.",
+    "",
+    `Referencia: ${lead.id}`,
+    `Nombre: ${lead.name}`,
+    `Teléfono: ${lead.phone}`,
+    `Interés: ${lead.interest}`,
+    `Presupuesto: ${lead.budget}`
+  ];
+  if (lead.level) lines.push(`Ejemplo de nivel: ${lead.level}`);
+  lines.push("", "Gracias.");
+  return lines.join("\n");
+}
+
 function whatsappUrl(lead) {
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(messageText(lead))}`;
 }
 
 function emailUrl(lead) {
-  const subject = encodeURIComponent(`Cotización KPC ${lead.id}`);
-  const body = encodeURIComponent(messageText(lead));
-  const to = encodeURIComponent(EMAIL_TO);
-  return `https://mail.google.com/mail/?view=cm&fs=1&to=${to}&su=${subject}&body=${body}`;
+  const subject = lead && lead.name
+    ? `Cotización KPC Hardware — ${lead.name}`
+    : "Cotización KPC Hardware";
+  const mailto = `mailto:${EMAIL_TO}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(emailBody(lead))}`;
+  return `https://mail.google.com/mail/?extsrc=mailto&url=${encodeURIComponent(mailto)}`;
 }
+
+document.querySelector("#send-email").href = emailUrl(null);
+document.querySelector("#footer-email").href = emailUrl(null);
 
 function openChannel(url) {
   window.open(url, "_blank", "noopener,noreferrer");
