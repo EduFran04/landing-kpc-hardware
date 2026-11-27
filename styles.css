@@ -115,12 +115,14 @@ p { margin: 0 0 0.8rem; }
 .nav a,
 .nav-account {
   position: relative;
+  flex-shrink: 0;
   color: var(--ink);
   text-decoration: none;
   font-weight: 600;
-  font-size: 0.95rem;
+  font-size: 0.92rem;
   border-radius: 999px;
-  padding: 0.35rem 0.55rem;
+  padding: 0.35rem 0.5rem;
+  white-space: nowrap;
 }
 
 .nav-account {
@@ -146,27 +148,24 @@ p { margin: 0 0 0.8rem; }
 .nav a:hover,
 .nav-account:hover { color: var(--cyan); }
 
-.account-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.5rem;
-  margin: 0.2rem 0 1rem;
-}
-
-.account-tabs button {
-  min-height: 2.8rem;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: transparent;
-  color: var(--ink);
-  font: 700 0.95rem/1 var(--font);
-  cursor: pointer;
-}
-
-.account-tabs button.is-on {
+.nav-register {
   background: var(--red);
-  border-color: transparent;
   color: #1a0908;
+}
+
+.nav-register:hover,
+.nav-register:focus-visible { color: #1a0908; background: #ff5a4a; }
+
+.session-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  white-space: nowrap;
+}
+
+.session-bar span {
+  font-weight: 700;
+  padding: 0.35rem 0.2rem 0.35rem 0.45rem;
 }
 
 .chart-grid {
@@ -666,6 +665,8 @@ p { margin: 0 0 0.8rem; }
 }
 
 input[type="text"],
+input[type="email"],
+input[type="password"],
 input[type="tel"],
 select,
 textarea {
@@ -866,25 +867,56 @@ textarea {
   padding-left: 0;
 }
 
+[hidden] { display: none !important; }
+
 .account {
-  width: min(32rem, calc(100% - 2rem));
+  position: relative;
+  width: min(26rem, calc(100% - 2rem));
   border: 1px solid var(--line);
-  border-radius: 1rem;
-  background: var(--bg);
+  border-radius: 1.15rem;
+  background: #1c1930;
   color: var(--ink);
-  padding: 1.1rem 1.15rem 1.2rem;
+  padding: 1.35rem 1.35rem 1.25rem;
 }
 
-.account::backdrop { background: rgba(0, 0, 0, 0.62); }
+.account::backdrop { background: rgba(8, 6, 16, 0.72); }
 
-.account-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  align-items: center;
+.account h2 {
+  margin: 0 2.4rem 0.35rem 0;
+  font-size: 1.7rem;
 }
 
-.account .button { width: 100%; margin-top: 0.45rem; }
+.account-x {
+  position: absolute;
+  top: 0.85rem;
+  right: 0.85rem;
+  width: 2.2rem;
+  height: 2.2rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.account .button { width: 100%; margin-top: 0.35rem; }
+
+.account-switch {
+  display: block;
+  width: 100%;
+  margin-top: 0.85rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--cyan);
+  font: 700 0.95rem/1.4 var(--font);
+  text-align: center;
+  cursor: pointer;
+}
+
+.account-switch:hover { color: #9be7f8; }
 
 @media (min-width: 800px) {
   .chart-grid { grid-template-columns: 1fr 1fr; }

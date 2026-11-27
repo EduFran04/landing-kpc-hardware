@@ -682,15 +682,15 @@ const accountDialog = document.querySelector("#account");
 const accountForm = document.querySelector("#account-form");
 
 function setupAccounts() {
-  document.querySelector("#account-open").addEventListener("click", () => {
-    const user = currentUser();
-    if (user && user.role === "administrador") {
-      logout();
-      return;
-    }
+  document.querySelector("#open-login").addEventListener("click", () => {
     resumeQuote = false;
-    openAccount(user ? "session" : "login");
+    openAccount("login");
   });
+  document.querySelector("#open-register").addEventListener("click", () => {
+    resumeQuote = false;
+    openAccount("register");
+  });
+  document.querySelector("#header-logout").addEventListener("click", logout);
 
   document.querySelector("#panel-link").addEventListener("click", () => {
     if (currentUser() && currentUser().role === "administrador") {
@@ -699,8 +699,9 @@ function setupAccounts() {
     }
   });
 
-  document.querySelector("#choose-login").addEventListener("click", () => setAccountMode("login"));
-  document.querySelector("#choose-register").addEventListener("click", () => setAccountMode("register"));
+  document.querySelector("#account-switch").addEventListener("click", () => {
+    setAccountMode(accountMode === "register" ? "login" : "register");
+  });
   document.querySelector("#account-close").addEventListener("click", () => {
     resumeQuote = false;
     accountDialog.close();
@@ -747,21 +748,22 @@ function setAccountMode(mode) {
   const session = mode === "session";
   const user = currentUser();
   document.querySelector("#account-title").textContent = session
-    ? "Tu cuenta"
-    : (resumeQuote ? "Para enviar tu cotización" : "Tu cuenta de cliente");
+    ? (user ? user.name : "Sesión iniciada")
+    : (register ? "Crear cuenta" : "Iniciar sesión");
   document.querySelector("#account-lead").textContent = session
-    ? `Sesión de ${user ? user.name : "cliente"}.`
-    : "Inicia sesión o crea tu cuenta de cliente. La cotización se envía con esa cuenta.";
-  document.querySelector("#account-tabs").hidden = session;
+    ? "Sesión iniciada. Puedes enviar la cotización con este nombre."
+    : (register
+      ? "Registra tu nombre y correo. Después se envía la cotización."
+      : "Usa tu correo para enviar la cotización.");
   document.querySelector("#account-name-field").hidden = !register;
   document.querySelector("#account-email-field").hidden = session;
   document.querySelector("#account-password-field").hidden = session;
   document.querySelector("#account-confirm-field").hidden = !register;
   document.querySelector("#account-submit").hidden = session;
   document.querySelector("#account-submit").textContent = register ? "Crear cuenta" : "Iniciar sesión";
+  document.querySelector("#account-switch").hidden = session;
+  document.querySelector("#account-switch").textContent = register ? "Iniciar sesión" : "Crear cuenta";
   document.querySelector("#account-logout").hidden = !session;
-  document.querySelector("#choose-login").classList.toggle("is-on", !register);
-  document.querySelector("#choose-register").classList.toggle("is-on", register);
   document.querySelector("#account-password").autocomplete = register ? "new-password" : "current-password";
 }
 
@@ -855,7 +857,8 @@ function logout() {
 
 function renderSession() {
   const user = currentUser();
-  const button = document.querySelector("#account-open");
+  const guest = [document.querySelector("#open-login"), document.querySelector("#open-register")];
+  const bar = document.querySelector("#session-bar");
   const panelLink = document.querySelector("#panel-link");
   const panel = document.querySelector("#panel");
   const note = document.querySelector("#session-note");
@@ -863,19 +866,21 @@ function renderSession() {
   panelLink.hidden = !admin;
   if (!admin) panel.hidden = true;
   if (!user) {
-    button.textContent = "Cuenta";
-    note.textContent = "Para enviar la cotización inicia sesión o crea tu cuenta de cliente.";
+    guest.forEach((item) => { item.hidden = false; });
+    bar.hidden = true;
+    note.textContent = "Para enviar la cotización, inicia sesión o crea tu cuenta.";
     return;
   }
+  guest.forEach((item) => { item.hidden = true; });
+  bar.hidden = false;
+  document.querySelector("#session-name").textContent = admin ? "Administración" : user.name.split(" ")[0];
   if (admin) {
-    button.textContent = "Salir";
     panel.hidden = false;
-    note.textContent = "Estás en la sesión de administración. Para cotizar, entra con una cuenta de cliente.";
+    note.textContent = "Sesión de administración. Para cotizar, inicia sesión como cliente.";
     renderPanel();
     return;
   }
-  button.textContent = user.name.split(" ")[0];
-  note.textContent = `Sesión de ${user.name}. La cotización se enviará con tu cuenta.`;
+  note.textContent = `Sesión de ${user.name}. La cotización se enviará con este nombre.`;
 }
 
 function sendQuote(lead, user) {

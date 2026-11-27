@@ -29,7 +29,12 @@
         <a href="#equipos">Equipos</a>
         <a href="#mantenimiento">Mantenimiento</a>
         <a href="#cotizar">Cotizar</a>
-        <button class="nav-account" id="account-open" type="button">Cuenta</button>
+        <button class="nav-account" id="open-login" type="button">Iniciar sesión</button>
+        <button class="nav-account nav-register" id="open-register" type="button">Crear cuenta</button>
+        <span id="session-bar" class="session-bar" hidden>
+          <span id="session-name"></span>
+          <button class="nav-account" id="header-logout" type="button">Cerrar sesión</button>
+        </span>
       </nav>
       <a class="nav-panel" id="panel-link" href="#panel" hidden>Panel</a>
       <a class="button button-primary header-cta" href="#cotizar">Cotiza tu próximo equipo</a>
@@ -595,15 +600,9 @@
 
   <dialog id="account" class="account">
     <form id="account-form">
-      <header class="account-head">
-        <h2 id="account-title">Inicia sesión</h2>
-        <button class="button button-ghost" id="account-close" type="button">Cerrar</button>
-      </header>
-      <p id="account-lead">Entra con tu cuenta de cliente para enviar la cotización.</p>
-      <div class="account-tabs" id="account-tabs">
-        <button type="button" id="choose-login">Iniciar sesión</button>
-        <button type="button" id="choose-register">Crear cuenta</button>
-      </div>
+      <button class="account-x" id="account-close" type="button" aria-label="Cerrar">×</button>
+      <h2 id="account-title">Iniciar sesión</h2>
+      <p id="account-lead">Usa tu correo para enviar la cotización.</p>
       <div class="field" id="account-name-field" hidden>
         <label for="account-name">Nombre <span class="req">obligatorio</span></label>
         <input id="account-name" name="account-name" type="text" autocomplete="name" maxlength="80">
@@ -621,7 +620,8 @@
         <input id="account-confirm" name="account-confirm" type="password" autocomplete="new-password" minlength="8" maxlength="72">
       </div>
       <p id="account-error" class="error" hidden></p>
-      <button class="button button-primary" id="account-submit" type="submit">Entrar</button>
+      <button class="button button-primary" id="account-submit" type="submit">Iniciar sesión</button>
+      <button class="account-switch" id="account-switch" type="button">Crear cuenta</button>
       <button class="button button-secondary" id="account-logout" type="button" hidden>Cerrar sesión</button>
     </form>
   </dialog>
