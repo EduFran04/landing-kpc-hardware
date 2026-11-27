@@ -489,31 +489,27 @@ function setupShowcase() {
     thumb.src = source ? source.src : "";
     thumb.alt = "";
     button.appendChild(thumb);
-    button.addEventListener("click", () => showSlide(slideIndex, true));
+    button.addEventListener("click", () => {
+      showSlide(slideIndex);
+      restartAuto();
+    });
     thumbs.appendChild(button);
-
-    const frame = slide.querySelector(".zoom-frame");
-    if (frame) {
-      frame.addEventListener("click", (event) => {
-        if (event.target.closest("button, a")) return;
-        if (slideIndex !== index) showSlide(slideIndex, true);
-      });
-    }
   });
 
-  showcase.addEventListener("click", (event) => {
-    if (event.target.closest(".showcase-prev")) showSlide(index - 1, true);
-    if (event.target.closest(".showcase-next")) showSlide(index + 1, true);
-  });
+  const coverflow = showcase.querySelector(".coverflow");
+  armSide(showcase.querySelector(".side-prev"), -1, "is-hover-prev");
+  armSide(showcase.querySelector(".side-next"), 1, "is-hover-next");
 
   showcase.addEventListener("keydown", (event) => {
     if (event.key === "ArrowLeft") {
       event.preventDefault();
-      showSlide(index - 1, true);
+      showSlide(index - 1);
+      restartAuto();
     }
     if (event.key === "ArrowRight") {
       event.preventDefault();
-      showSlide(index + 1, true);
+      showSlide(index + 1);
+      restartAuto();
     }
   });
 
@@ -529,12 +525,61 @@ function setupShowcase() {
     const dy = event.clientY - swipe.y;
     swipe = null;
     if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy)) return;
-    showSlide(index + (dx < 0 ? 1 : -1), true);
+    showSlide(index + (dx < 0 ? 1 : -1));
+    restartAuto();
   });
 
-  showSlide(index, false);
+  let paused = false;
+  coverflow.addEventListener("pointerenter", () => { paused = true; });
+  coverflow.addEventListener("pointerleave", () => { paused = false; });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) paused = true;
+    else if (!coverflow.matches(":hover")) paused = false;
+  });
 
-  function showSlide(next, moveThumb) {
+  showSlide(index);
+  restartAuto();
+
+  let sideAt = 0;
+
+  function armSide(zone, delta, hoverClass) {
+    if (!zone) return;
+    let fromHover = false;
+    zone.addEventListener("mousedown", (event) => event.preventDefault());
+    zone.addEventListener("pointerenter", (event) => {
+      coverflow.classList.add(hoverClass);
+      if (event.pointerType !== "mouse") return;
+      const now = Date.now();
+      if (now - sideAt < 700) return;
+      sideAt = now;
+      fromHover = true;
+      showSlide(index + delta);
+      restartAuto();
+    });
+    zone.addEventListener("pointerleave", () => {
+      coverflow.classList.remove(hoverClass);
+      fromHover = false;
+    });
+    zone.addEventListener("click", () => {
+      if (fromHover) {
+        fromHover = false;
+        return;
+      }
+      showSlide(index + delta);
+      restartAuto();
+    });
+  }
+
+  function restartAuto() {
+    clearInterval(restartAuto.timer);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    restartAuto.timer = setInterval(() => {
+      if (paused || document.hidden) return;
+      showSlide(index + 1);
+    }, 4200);
+  }
+
+  function showSlide(next) {
     index = (next + slides.length) % slides.length;
     const previous = (index - 1 + slides.length) % slides.length;
     const following = (index + 1) % slides.length;
@@ -543,7 +588,10 @@ function setupShowcase() {
       slide.classList.toggle("is-prev", slideIndex === previous);
       slide.classList.toggle("is-next", slideIndex === following);
       const frame = slide.querySelector(".zoom-frame");
-      if (frame) frame.setAttribute("aria-hidden", slideIndex === index ? "false" : "true");
+      const copy = slide.querySelector(".showcase-copy");
+      const hidden = slideIndex === index ? "false" : "true";
+      if (frame) frame.setAttribute("aria-hidden", hidden);
+      if (copy) copy.setAttribute("aria-hidden", hidden);
     });
     const buttons = thumbs.querySelectorAll(".showcase-thumb");
     buttons.forEach((button, slideIndex) => {
@@ -553,8 +601,10 @@ function setupShowcase() {
       if (active) button.setAttribute("aria-current", "true");
       else button.removeAttribute("aria-current");
     });
-    if (moveThumb && buttons[index]) {
-      buttons[index].scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+    const currentThumb = buttons[index];
+    if (currentThumb) {
+      const left = currentThumb.offsetLeft - (thumbs.clientWidth - currentThumb.offsetWidth) / 2;
+      thumbs.scrollTo({ left: Math.max(0, left), behavior: "auto" });
     }
   }
 }
@@ -596,7 +646,7 @@ function setupImageZoom() {
     const scale = frame.getAttribute("data-zoom") || "1.6";
 
     frame.addEventListener("mousemove", (event) => {
-      if (event.target.closest(".showcase-arrow")) return;
+      if (event.target.closest(".side-zone")) return;
       if (frame.closest("#showcase") && !frame.closest(".showcase-slide.is-active")) return;
       const rect = frame.getBoundingClientRect();
       const x = ((event.clientX - rect.left) / rect.width) * 100;

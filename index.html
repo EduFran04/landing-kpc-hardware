@@ -63,11 +63,10 @@
     <section class="section wrap" id="galeria" aria-roledescription="carrusel" aria-label="Productos de la campaña">
       <header class="section-head">
         <h2>Mira los productos de cerca</h2>
-        <p>Este recorrido es aparte de las fichas de abajo. La pieza del centro es la que estás viendo; las de los lados son la anterior y la siguiente. Acerca el cursor al centro para ampliarla.</p>
+        <p>Este recorrido es aparte de las fichas de abajo. Las piezas avanzan solas. Pasa el cursor por la imagen de un lado para cambiar, y por el centro para ampliarla.</p>
       </header>
       <div class="showcase" id="showcase">
         <div class="coverflow">
-          <button class="showcase-arrow showcase-prev" type="button" aria-label="Producto anterior"><span aria-hidden="true">‹</span></button>
           <div class="showcase-slides">
           <article class="showcase-slide is-active">
             <figure class="frame zoom-frame" data-zoom="1.85">
@@ -159,7 +158,8 @@
             </div>
           </article>
           </div>
-          <button class="showcase-arrow showcase-next" type="button" aria-label="Producto siguiente"><span aria-hidden="true">›</span></button>
+          <button class="side-zone side-prev" type="button" aria-label="Ver el producto anterior"></button>
+          <button class="side-zone side-next" type="button" aria-label="Ver el producto siguiente"></button>
         </div>
         <div class="showcase-thumbs" role="tablist" aria-label="Elegir producto"></div>
       </div>
