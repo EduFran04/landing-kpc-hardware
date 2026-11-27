@@ -32,7 +32,8 @@ const PRODUCT_COMMENTS = {
   "Kingston FURY Beast DDR5": "Quiero cotizar la memoria Kingston FURY Beast DDR5.",
   "Samsung 990 PRO 1 TB": "Quiero cotizar el SSD Samsung 990 PRO de 1 TB.",
   "Monitor AOC 24 pulgadas": "Quiero cotizar el monitor AOC de 24 pulgadas, Full HD y 180 Hz.",
-  "Monitor Gigabyte 27 pulgadas": "Quiero cotizar el monitor Gigabyte de 27 pulgadas, QHD y 180 Hz."
+  "Monitor Gigabyte 27 pulgadas": "Quiero cotizar el monitor Gigabyte de 27 pulgadas, QHD y 180 Hz.",
+  "Mantenimiento y soporte poscompra": "Quiero conocer el mantenimiento y soporte que incluye mi configuración. ¿Aplica mantenimiento de agencia gratuito por un año? Quisiera confirmar cobertura, frecuencia y condiciones."
 };
 
 const INTEREST_LINES = {
@@ -54,7 +55,8 @@ const LEVELS = [
   "Kingston FURY Beast DDR5",
   "Samsung 990 PRO 1 TB",
   "Monitor AOC 24 pulgadas",
-  "Monitor Gigabyte 27 pulgadas"
+  "Monitor Gigabyte 27 pulgadas",
+  "Mantenimiento y soporte poscompra"
 ];
 
 const form = document.querySelector("#lead-form");
