@@ -38,11 +38,8 @@ const LEVELS = [
 const form = document.querySelector("#lead-form");
 const statusBox = document.querySelector("#form-status");
 const sendActions = document.querySelector("#send-actions");
-const jsonPreview = document.querySelector("#json-preview");
-const leadJson = document.querySelector("#lead-json");
 const levelNote = document.querySelector("#level-note");
 const interestSelect = document.querySelector("#interest");
-const recordsDialog = document.querySelector("#records");
 const menu = document.querySelector("#menu");
 const menuToggle = document.querySelector(".menu-toggle");
 
@@ -141,20 +138,6 @@ document.querySelector("#send-email").addEventListener("click", () => {
   track("email_click");
 });
 
-document.querySelector("#download-one").addEventListener("click", () => {
-  if (!lastLead) return;
-  downloadJson(`solicitud-${lastLead.id}.json`, [lastLead]);
-});
-
-document.querySelector("#open-records").addEventListener("click", () => {
-  renderRecords();
-  recordsDialog.showModal();
-});
-
-document.querySelector("#download-all").addEventListener("click", () => {
-  downloadJson("leads.json", loadLeads() || []);
-});
-
 function readCampaignSource() {
   const allowed = ["utm_source", "utm_medium", "utm_campaign", "utm_content"];
   const params = new URLSearchParams(window.location.search);
@@ -186,7 +169,7 @@ function showLevelNote() {
     return;
   }
   levelNote.hidden = false;
-  levelNote.textContent = `Elegiste ${selectedLevel}. Queda anotado en la solicitud de esta página y el precio se confirma al cotizar.`;
+  levelNote.textContent = `Elegiste ${selectedLevel}. Lo incluimos en tu cotización y el precio se confirma contigo.`;
 }
 
 function validate() {
@@ -320,7 +303,6 @@ function stamp(id, field) {
   try {
     saveLeads(leads);
     lastLead = lead;
-    leadJson.textContent = JSON.stringify(lead, null, 2);
   } catch (error) {
     return;
   }
@@ -329,21 +311,16 @@ function stamp(id, field) {
 function showSuccess(lead, reused) {
   statusBox.className = "form-status is-ok";
   statusBox.textContent = reused
-    ? `Esta solicitud ya estaba en el JSON. Referencia ${lead.id}. Abrir WhatsApp o Gmail no comprueba el envío: hay que confirmarlo en cada uno.`
-    : `Solicitud guardada en el JSON de este navegador. Referencia ${lead.id}. WhatsApp y Gmail quedan listos; hay que pulsar enviar. Abrirlos no alcanza.`;
+    ? `Ya tenemos esta solicitud. Referencia ${lead.id}. Puedes confirmarla por WhatsApp o por Gmail.`
+    : `Solicitud lista. Referencia ${lead.id}. Confirma el envío por WhatsApp o por Gmail.`;
   sendActions.hidden = false;
-  document.querySelector("#download-one").hidden = false;
-  jsonPreview.hidden = false;
-  leadJson.textContent = JSON.stringify(lead, null, 2);
 }
 
 function showFailure(input) {
   lastLead = null;
   statusBox.className = "form-status is-bad";
-  statusBox.textContent = "No se pudo guardar el JSON en este navegador. Puedes reintentar. El enlace de WhatsApp no deja la solicitud registrada.";
+  statusBox.textContent = "No pudimos registrar la solicitud. Inténtalo de nuevo o escríbenos por WhatsApp.";
   sendActions.hidden = false;
-  jsonPreview.hidden = true;
-  document.querySelector("#download-one").hidden = true;
   const draft = Object.assign({ id: "sin-registro", promoConsent: false }, input);
   document.querySelector("#send-whatsapp").href = whatsappUrl(draft);
   document.querySelector("#send-email").href = emailUrl(draft);
@@ -363,7 +340,7 @@ function messageText(lead) {
     `Interés: ${lead.interest}`,
     `Presupuesto: ${lead.budget}`
   ];
-  if (lead.level) lines.push(`Ejemplo de nivel: ${lead.level}`);
+  if (lead.level) lines.push(`Producto: ${lead.level}`);
   lines.push(lead.promoConsent ? "Promociones: sí" : "Promociones: no");
   return lines.join("\n");
 }
@@ -395,7 +372,7 @@ function emailBody(lead) {
     `Interés: ${lead.interest}`,
     `Presupuesto: ${lead.budget}`
   ];
-  if (lead.level) lines.push(`Ejemplo de nivel: ${lead.level}`);
+  if (lead.level) lines.push(`Producto: ${lead.level}`);
   lines.push("", "Gracias.");
   return lines.join("\n");
 }
@@ -417,52 +394,6 @@ document.querySelector("#footer-email").href = emailUrl(null);
 
 function openChannel(url) {
   window.open(url, "_blank", "noopener,noreferrer");
-}
-
-function renderRecords() {
-  const leads = loadLeads() || [];
-  const empty = document.querySelector("#records-empty");
-  const table = document.querySelector("#records-table");
-  const tbody = table.querySelector("tbody");
-  tbody.replaceChildren();
-  document.querySelector("#records-json").textContent = JSON.stringify(leads, null, 2);
-
-  if (!leads.length) {
-    empty.hidden = false;
-    table.hidden = true;
-    return;
-  }
-
-  empty.hidden = true;
-  table.hidden = false;
-  leads.slice().reverse().forEach((lead) => {
-    const row = document.createElement("tr");
-    [lead.id, formatDate(lead.createdAt), lead.name, lead.phone, lead.interest, lead.budget]
-      .forEach((value) => {
-        const cell = document.createElement("td");
-        cell.textContent = value || "";
-        row.appendChild(cell);
-      });
-    tbody.appendChild(row);
-  });
-}
-
-function formatDate(iso) {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso || "";
-  return date.toLocaleString("es-SV", { hour12: true });
-}
-
-function downloadJson(filename, data) {
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
 }
 
 setupShowcase();
