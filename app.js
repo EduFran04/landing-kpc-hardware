@@ -136,16 +136,16 @@ interestSelect.addEventListener("change", () => {
 form.addEventListener("submit", (event) => {
   event.preventDefault();
   const lead = validate();
-  if (!lead) return;
   const user = currentUser();
   if (!user || user.role !== "cliente") {
-    resumeQuote = true;
+    resumeQuote = Boolean(lead);
     const message = user && user.role === "administrador"
       ? "Esta sesión es de administración. Entra con una cuenta de cliente para enviar la cotización."
       : "";
     openAccount("login", message);
     return;
   }
+  if (!lead) return;
   sendQuote(lead, user);
 });
 

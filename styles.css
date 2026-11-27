@@ -881,8 +881,14 @@ textarea {
 [hidden] { display: none !important; }
 
 .account {
-  position: relative;
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  margin: 0;
   width: min(26rem, calc(100% - 2rem));
+  max-height: min(86vh, 42rem);
+  overflow: auto;
   border: 1px solid var(--line);
   border-radius: 1.15rem;
   background: #1c1930;
