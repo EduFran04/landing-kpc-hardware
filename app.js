@@ -20,6 +20,28 @@ const BUDGETS = [
   "Aún no lo sé"
 ];
 
+const PRODUCT_COMMENTS = {
+  "Nivel inicial": "Quiero cotizar el nivel inicial, con Ryzen 5 5600, RTX 3050, 16 GB DDR4 y SSD de 512 GB.",
+  "Nivel intermedio": "Quiero cotizar el nivel intermedio, con Ryzen 7 7700, RTX 4060, 32 GB DDR5 y SSD de 1 TB.",
+  "Nivel avanzado": "Quiero cotizar el nivel avanzado, con Ryzen 7 7800X3D, RTX 4070 Ti, 32 GB DDR5 y SSD de 2 TB.",
+  "Memoria RAM DDR5 32 GB": "Quiero cotizar la memoria RAM DDR5 de 32 GB, en dos módulos de 16 GB a 5,600 MHz.",
+  "SSD NVMe 1 TB": "Quiero cotizar el SSD NVMe de 1 TB.",
+  "RTX 4060 8 GB": "Quiero cotizar la GeForce RTX 4060 de 8 GB.",
+  "Ryzen 7 5800X y placa B550": "Quiero cotizar el Ryzen 7 5800X y la placa B550 por separado. Esta plataforma usa memoria DDR4.",
+  "Ryzen 7 7700": "Quiero cotizar el procesador Ryzen 7 7700.",
+  "Kingston FURY Beast DDR5": "Quiero cotizar la memoria Kingston FURY Beast DDR5.",
+  "Samsung 990 PRO 1 TB": "Quiero cotizar el SSD Samsung 990 PRO de 1 TB.",
+  "Monitor AOC 24 pulgadas": "Quiero cotizar el monitor AOC de 24 pulgadas, Full HD y 180 Hz.",
+  "Monitor Gigabyte 27 pulgadas": "Quiero cotizar el monitor Gigabyte de 27 pulgadas, QHD y 180 Hz."
+};
+
+const INTEREST_LINES = {
+  "PC gamer completa": "Quiero cotizar una PC gamer completa.",
+  "Actualización o componentes": "Quiero cotizar una actualización o componentes para mi equipo.",
+  "Accesorios": "Quiero cotizar accesorios.",
+  "Necesito asesoría": "Necesito asesoría para elegir un equipo según mi uso y presupuesto."
+};
+
 const LEVELS = [
   "Nivel inicial",
   "Nivel intermedio",
@@ -40,10 +62,12 @@ const statusBox = document.querySelector("#form-status");
 const sendActions = document.querySelector("#send-actions");
 const levelNote = document.querySelector("#level-note");
 const interestSelect = document.querySelector("#interest");
+const commentField = document.querySelector("#comment");
 const menu = document.querySelector("#menu");
 const menuToggle = document.querySelector(".menu-toggle");
 
 let selectedLevel = "";
+let autoComment = "";
 let lastLead = null;
 let formStarted = false;
 let campaignSource = readCampaignSource();
@@ -68,12 +92,16 @@ document.querySelectorAll("[data-cta]").forEach((link) => {
     if (kind === "quote") track("quote_cta_click");
     if (kind === "advice") {
       track("advice_cta_click");
+      selectedLevel = "";
+      showLevelNote();
+      clearProductComment();
       setInterest("Necesito asesoría");
     }
     if (kind === "upgrade") {
       track("quote_cta_click");
       selectedLevel = "";
       showLevelNote();
+      clearProductComment();
       setInterest("Actualización o componentes");
     }
   });
@@ -85,6 +113,7 @@ document.querySelectorAll("[data-level]").forEach((button) => {
     const interest = button.getAttribute("data-interest") || "PC gamer completa";
     setInterest(interest);
     showLevelNote();
+    setCommentFromProduct(selectedLevel);
     track("product_interest_select", { interest: interest, level: selectedLevel });
     document.querySelector("#cotizar").scrollIntoView({ behavior: "smooth", block: "start" });
   });
@@ -169,7 +198,21 @@ function showLevelNote() {
     return;
   }
   levelNote.hidden = false;
-  levelNote.textContent = `Elegiste ${selectedLevel}. Lo incluimos en tu cotización y el precio se confirma contigo.`;
+  levelNote.textContent = `Elegiste ${selectedLevel}. Lo dejamos escrito en comentarios para que lo revises antes de enviar.`;
+}
+
+function setCommentFromProduct(level) {
+  const next = PRODUCT_COMMENTS[level] || "";
+  const current = commentField.value.trim();
+  if (!current || current === autoComment) commentField.value = next;
+  autoComment = next;
+}
+
+function clearProductComment() {
+  if (!commentField.value.trim() || commentField.value.trim() === autoComment) {
+    commentField.value = "";
+  }
+  autoComment = "";
 }
 
 function validate() {
@@ -198,6 +241,7 @@ function validate() {
     interest,
     budget,
     level: LEVELS.includes(selectedLevel) ? selectedLevel : "",
+    comment: commentField.value.trim().slice(0, 400),
     promoConsent: document.querySelector("#promo").checked === true
   };
 }
@@ -245,7 +289,14 @@ function storeLead(input) {
       && now - Date.parse(item.createdAt) < DEDUPE_MS;
   });
 
-  if (existing) return { lead: existing, reused: true };
+  if (existing) {
+    existing.name = input.name;
+    existing.level = input.level;
+    existing.comment = input.comment;
+    existing.promoConsent = input.promoConsent;
+    saveLeads(leads);
+    return { lead: existing, reused: true };
+  }
 
   const created = new Date();
   const lead = {
@@ -256,6 +307,7 @@ function storeLead(input) {
     interest: input.interest,
     budget: input.budget,
     level: input.level,
+    comment: input.comment,
     promoConsent: input.promoConsent,
     source: campaignSource,
     status: "nuevo",
@@ -331,17 +383,34 @@ function prepareChannels(lead) {
   document.querySelector("#send-email").href = emailUrl(lead);
 }
 
+function requestText(lead) {
+  const comment = (lead.comment || "").trim();
+  const product = lead.level ? PRODUCT_COMMENTS[lead.level] : "";
+  if (comment && product && !mentionsProduct(comment, lead.level)) {
+    return `${product} ${comment}`;
+  }
+  if (comment) return comment;
+  if (product) return product;
+  return INTEREST_LINES[lead.interest] || "Quiero cotizar un equipo.";
+}
+
+function mentionsProduct(comment, level) {
+  const haystack = comment.toLowerCase();
+  return level.toLowerCase().split(/\s+/).some((word) => word.length > 3 && haystack.includes(word));
+}
+
 function messageText(lead) {
   const lines = [
-    "Hola, KPC Hardware. Quiero cotizar.",
-    `Referencia: ${lead.id}`,
-    `Nombre: ${lead.name}`,
+    "Hola, KPC Hardware.",
+    "",
+    `Soy ${lead.name}. ${requestText(lead)}`,
+    "",
     `Teléfono: ${lead.phone}`,
-    `Interés: ${lead.interest}`,
-    `Presupuesto: ${lead.budget}`
+    `Presupuesto: ${lead.budget}`,
+    `Referencia: ${lead.id}`
   ];
-  if (lead.level) lines.push(`Producto: ${lead.level}`);
-  lines.push(lead.promoConsent ? "Promociones: sí" : "Promociones: no");
+  if (lead.promoConsent) lines.push("", "También quiero recibir promociones.");
+  lines.push("", "Gracias.");
   return lines.join("\n");
 }
 
@@ -354,7 +423,6 @@ function emailBody(lead) {
       "",
       "Nombre:",
       "Teléfono:",
-      "Interés:",
       "Presupuesto:",
       "",
       "Gracias."
@@ -364,15 +432,13 @@ function emailBody(lead) {
   const lines = [
     "Hola,",
     "",
-    "Dejo mis datos para cotizar un equipo con KPC Hardware.",
+    `Soy ${lead.name}. ${requestText(lead)}`,
     "",
-    `Referencia: ${lead.id}`,
-    `Nombre: ${lead.name}`,
     `Teléfono: ${lead.phone}`,
-    `Interés: ${lead.interest}`,
-    `Presupuesto: ${lead.budget}`
+    `Presupuesto: ${lead.budget}`,
+    `Referencia: ${lead.id}`
   ];
-  if (lead.level) lines.push(`Producto: ${lead.level}`);
+  if (lead.promoConsent) lines.push("", "También quiero recibir promociones.");
   lines.push("", "Gracias.");
   return lines.join("\n");
 }

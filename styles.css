@@ -555,9 +555,16 @@ p { margin: 0 0 0.8rem; }
   font-size: 0.78rem;
 }
 
+.opt {
+  color: rgba(246, 244, 251, 0.62);
+  font-weight: 600;
+  font-size: 0.78rem;
+}
+
 input[type="text"],
 input[type="tel"],
-select {
+select,
+textarea {
   width: 100%;
   min-height: 3rem;
   border-radius: 0.7rem;
@@ -566,6 +573,11 @@ select {
   color: var(--ink);
   font: 400 1rem/1.4 var(--font);
   padding: 0.55rem 0.8rem;
+}
+
+textarea {
+  min-height: 6.5rem;
+  resize: vertical;
 }
 
 .phone-row { display: flex; gap: 0.5rem; align-items: center; }
@@ -599,7 +611,8 @@ select {
 .check label { font-weight: 600; }
 
 .field.is-invalid input,
-.field.is-invalid select { border-color: var(--danger); }
+.field.is-invalid select,
+.field.is-invalid textarea { border-color: var(--danger); }
 
 .error { color: var(--danger); font-weight: 600; margin: 0.35rem 0 0; }
 
