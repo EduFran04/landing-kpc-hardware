@@ -1,0 +1,425 @@
+const WHATSAPP_NUMBER = "50378298458";
+const EMAIL_TO = "clientes@kpchardware.com";
+const STORAGE_KEY = "kpc-ya-estas-listo-leads";
+const UTM_KEY = "kpc-utm";
+const DEDUPE_MS = 3 * 60 * 1000;
+
+const INTERESTS = [
+  "PC gamer completa",
+  "Actualización o componentes",
+  "Accesorios",
+  "Necesito asesoría"
+];
+
+const BUDGETS = [
+  "Menos de $800",
+  "$800 a $1,200",
+  "$1,200 a $1,800",
+  "$1,800 a $2,500",
+  "Más de $2,500",
+  "Aún no lo sé"
+];
+
+const LEVELS = ["Inicial", "Intermedio", "Avanzado"];
+
+const form = document.querySelector("#lead-form");
+const statusBox = document.querySelector("#form-status");
+const sendActions = document.querySelector("#send-actions");
+const jsonPreview = document.querySelector("#json-preview");
+const leadJson = document.querySelector("#lead-json");
+const levelNote = document.querySelector("#level-note");
+const interestSelect = document.querySelector("#interest");
+const recordsDialog = document.querySelector("#records");
+const menu = document.querySelector("#menu");
+const menuToggle = document.querySelector(".menu-toggle");
+
+let selectedLevel = "";
+let lastLead = null;
+let formStarted = false;
+let campaignSource = readCampaignSource();
+
+track("landing_view");
+
+menuToggle.addEventListener("click", () => {
+  const open = menu.classList.toggle("is-open");
+  menuToggle.setAttribute("aria-expanded", open ? "true" : "false");
+});
+
+menu.addEventListener("click", (event) => {
+  if (event.target.closest("a")) {
+    menu.classList.remove("is-open");
+    menuToggle.setAttribute("aria-expanded", "false");
+  }
+});
+
+document.querySelectorAll("[data-cta]").forEach((link) => {
+  link.addEventListener("click", () => {
+    const kind = link.getAttribute("data-cta");
+    if (kind === "quote") track("quote_cta_click");
+    if (kind === "advice") {
+      track("advice_cta_click");
+      setInterest("Necesito asesoría");
+    }
+    if (kind === "upgrade") {
+      track("quote_cta_click");
+      selectedLevel = "";
+      showLevelNote();
+      setInterest("Actualización o componentes");
+    }
+  });
+});
+
+document.querySelectorAll("[data-level]").forEach((button) => {
+  button.addEventListener("click", () => {
+    selectedLevel = button.getAttribute("data-level");
+    setInterest("PC gamer completa");
+    showLevelNote();
+    track("product_interest_select", { interest: "PC gamer completa", level: selectedLevel });
+    document.querySelector("#cotizar").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+});
+
+form.addEventListener("focusin", () => {
+  if (formStarted) return;
+  formStarted = true;
+  track("lead_form_start");
+});
+
+interestSelect.addEventListener("change", () => {
+  if (interestSelect.value) {
+    track("product_interest_select", { interest: interestSelect.value });
+  }
+});
+
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const lead = validate();
+  if (!lead) return;
+
+  const submitButton = document.querySelector("#submit-lead");
+  submitButton.disabled = true;
+
+  try {
+    const saved = storeLead(lead);
+    lastLead = saved.lead;
+    showSuccess(saved.lead, saved.reused);
+    prepareChannels(saved.lead);
+    track("lead_submit_success");
+    openChannel(whatsappUrl(saved.lead));
+    openChannel(emailUrl(saved.lead));
+  } catch (error) {
+    showFailure(lead);
+    track("lead_form_error", { field: "storage" });
+  } finally {
+    submitButton.disabled = false;
+  }
+});
+
+document.querySelector("#send-whatsapp").addEventListener("click", () => {
+  if (!lastLead) return;
+  stamp(lastLead.id, "whatsappOpenedAt");
+  track("whatsapp_click");
+});
+
+document.querySelector("#send-email").addEventListener("click", () => {
+  if (!lastLead) return;
+  stamp(lastLead.id, "emailOpenedAt");
+  track("email_click");
+});
+
+document.querySelector("#download-one").addEventListener("click", () => {
+  if (!lastLead) return;
+  downloadJson(`solicitud-${lastLead.id}.json`, [lastLead]);
+});
+
+document.querySelector("#open-records").addEventListener("click", () => {
+  renderRecords();
+  recordsDialog.showModal();
+});
+
+document.querySelector("#download-all").addEventListener("click", () => {
+  downloadJson("leads.json", loadLeads() || []);
+});
+
+function readCampaignSource() {
+  const allowed = ["utm_source", "utm_medium", "utm_campaign", "utm_content"];
+  const params = new URLSearchParams(window.location.search);
+  const fromUrl = {};
+  allowed.forEach((key) => {
+    const value = params.get(key);
+    if (value) fromUrl[key] = value.slice(0, 120);
+  });
+  try {
+    if (Object.keys(fromUrl).length) {
+      sessionStorage.setItem(UTM_KEY, JSON.stringify(fromUrl));
+      return fromUrl;
+    }
+    const stored = sessionStorage.getItem(UTM_KEY);
+    return stored ? JSON.parse(stored) : {};
+  } catch (error) {
+    return fromUrl;
+  }
+}
+
+function setInterest(value) {
+  if (INTERESTS.includes(value)) interestSelect.value = value;
+}
+
+function showLevelNote() {
+  if (!selectedLevel) {
+    levelNote.hidden = true;
+    levelNote.textContent = "";
+    return;
+  }
+  levelNote.hidden = false;
+  levelNote.textContent = `Ejemplo elegido: ${selectedLevel}. Es una referencia de la campaña y queda anotada en la solicitud.`;
+}
+
+function validate() {
+  const name = document.querySelector("#name").value.trim();
+  const phoneRaw = document.querySelector("#phone").value;
+  const interest = interestSelect.value;
+  const budget = document.querySelector("#budget").value;
+  let valid = true;
+
+  valid = setFieldError("name", nameError(name)) && valid;
+  const phone = normalizePhone(phoneRaw);
+  valid = setFieldError("phone", phone ? "" : "Escribe un teléfono de El Salvador de 8 dígitos.") && valid;
+  valid = setFieldError("interest", INTERESTS.includes(interest) ? "" : "Elige el producto de interés.") && valid;
+  valid = setFieldError("budget", BUDGETS.includes(budget) ? "" : "Elige un rango de presupuesto.") && valid;
+
+  if (!valid) {
+    track("lead_form_error", { field: "form" });
+    const firstInvalid = form.querySelector(".field.is-invalid input, .field.is-invalid select");
+    if (firstInvalid) firstInvalid.focus();
+    return null;
+  }
+
+  return {
+    name,
+    phone,
+    interest,
+    budget,
+    level: LEVELS.includes(selectedLevel) ? selectedLevel : "",
+    promoConsent: document.querySelector("#promo").checked === true
+  };
+}
+
+function nameError(name) {
+  if (name.length < 2) return "Escribe tu nombre.";
+  if (!/^[\p{L}\s'.-]{2,80}$/u.test(name)) return "Usa letras en el nombre.";
+  return "";
+}
+
+function normalizePhone(value) {
+  let digits = String(value).replace(/\D/g, "");
+  if (digits.startsWith("503") && digits.length === 11) digits = digits.slice(3);
+  if (digits.length !== 8) return "";
+  return `+503 ${digits.slice(0, 4)}-${digits.slice(4)}`;
+}
+
+function setFieldError(fieldName, message) {
+  const field = document.querySelector(`#${fieldName}`).closest(".field");
+  const error = document.querySelector(`#${fieldName}-error`);
+  const control = document.querySelector(`#${fieldName}`);
+  if (message) {
+    field.classList.add("is-invalid");
+    error.hidden = false;
+    error.textContent = message;
+    control.setAttribute("aria-invalid", "true");
+    return false;
+  }
+  field.classList.remove("is-invalid");
+  error.hidden = true;
+  error.textContent = "";
+  control.removeAttribute("aria-invalid");
+  return true;
+}
+
+function storeLead(input) {
+  const leads = loadLeads();
+  if (!leads) throw new Error("No se pudo leer el JSON");
+
+  const now = Date.now();
+  const existing = leads.find((item) => {
+    return item.phone === input.phone
+      && item.interest === input.interest
+      && item.budget === input.budget
+      && now - Date.parse(item.createdAt) < DEDUPE_MS;
+  });
+
+  if (existing) return { lead: existing, reused: true };
+
+  const created = new Date();
+  const lead = {
+    id: makeId(created),
+    createdAt: created.toISOString(),
+    name: input.name,
+    phone: input.phone,
+    interest: input.interest,
+    budget: input.budget,
+    level: input.level,
+    promoConsent: input.promoConsent,
+    source: campaignSource,
+    status: "nuevo",
+    whatsappOpenedAt: "",
+    emailOpenedAt: ""
+  };
+
+  leads.push(lead);
+  saveLeads(leads);
+  return { lead, reused: false };
+}
+
+function makeId(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  const suffix = Math.random().toString(36).slice(2, 6).toUpperCase();
+  return `KPC-${y}${m}${d}-${suffix}`;
+}
+
+function loadLeads() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const data = JSON.parse(raw);
+    return Array.isArray(data) ? data : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function saveLeads(leads) {
+  const json = JSON.stringify(leads);
+  localStorage.setItem(STORAGE_KEY, json);
+  const written = localStorage.getItem(STORAGE_KEY);
+  if (written !== json) throw new Error("El JSON no quedó guardado");
+}
+
+function stamp(id, field) {
+  const leads = loadLeads();
+  if (!leads) return;
+  const lead = leads.find((item) => item.id === id);
+  if (!lead || lead[field]) return;
+  lead[field] = new Date().toISOString();
+  try {
+    saveLeads(leads);
+    lastLead = lead;
+    leadJson.textContent = JSON.stringify(lead, null, 2);
+  } catch (error) {
+    return;
+  }
+}
+
+function showSuccess(lead, reused) {
+  statusBox.className = "form-status is-ok";
+  statusBox.textContent = reused
+    ? `Esta solicitud ya estaba en el JSON. Referencia ${lead.id}. Abrir WhatsApp o Gmail no comprueba el envío: hay que confirmarlo en cada uno.`
+    : `Solicitud guardada en el JSON de este navegador. Referencia ${lead.id}. WhatsApp y Gmail quedan listos; hay que pulsar enviar. Abrirlos no alcanza.`;
+  sendActions.hidden = false;
+  document.querySelector("#download-one").hidden = false;
+  jsonPreview.hidden = false;
+  leadJson.textContent = JSON.stringify(lead, null, 2);
+}
+
+function showFailure(input) {
+  lastLead = null;
+  statusBox.className = "form-status is-bad";
+  statusBox.textContent = "No se pudo guardar el JSON en este navegador. Puedes reintentar. El enlace de WhatsApp no deja la solicitud registrada.";
+  sendActions.hidden = false;
+  jsonPreview.hidden = true;
+  document.querySelector("#download-one").hidden = true;
+  const draft = Object.assign({ id: "sin-registro", promoConsent: false }, input);
+  document.querySelector("#send-whatsapp").href = whatsappUrl(draft);
+  document.querySelector("#send-email").href = emailUrl(draft);
+}
+
+function prepareChannels(lead) {
+  document.querySelector("#send-whatsapp").href = whatsappUrl(lead);
+  document.querySelector("#send-email").href = emailUrl(lead);
+}
+
+function messageText(lead) {
+  const lines = [
+    "Hola, KPC Hardware. Quiero cotizar.",
+    `Referencia: ${lead.id}`,
+    `Nombre: ${lead.name}`,
+    `Teléfono: ${lead.phone}`,
+    `Interés: ${lead.interest}`,
+    `Presupuesto: ${lead.budget}`
+  ];
+  if (lead.level) lines.push(`Ejemplo de nivel: ${lead.level}`);
+  lines.push(lead.promoConsent ? "Promociones: sí" : "Promociones: no");
+  return lines.join("\n");
+}
+
+function whatsappUrl(lead) {
+  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(messageText(lead))}`;
+}
+
+function emailUrl(lead) {
+  const subject = encodeURIComponent(`Cotización KPC ${lead.id}`);
+  const body = encodeURIComponent(messageText(lead));
+  const to = encodeURIComponent(EMAIL_TO);
+  return `https://mail.google.com/mail/?view=cm&fs=1&to=${to}&su=${subject}&body=${body}`;
+}
+
+function openChannel(url) {
+  window.open(url, "_blank", "noopener,noreferrer");
+}
+
+function renderRecords() {
+  const leads = loadLeads() || [];
+  const empty = document.querySelector("#records-empty");
+  const table = document.querySelector("#records-table");
+  const tbody = table.querySelector("tbody");
+  tbody.replaceChildren();
+  document.querySelector("#records-json").textContent = JSON.stringify(leads, null, 2);
+
+  if (!leads.length) {
+    empty.hidden = false;
+    table.hidden = true;
+    return;
+  }
+
+  empty.hidden = true;
+  table.hidden = false;
+  leads.slice().reverse().forEach((lead) => {
+    const row = document.createElement("tr");
+    [lead.id, formatDate(lead.createdAt), lead.name, lead.phone, lead.interest, lead.budget]
+      .forEach((value) => {
+        const cell = document.createElement("td");
+        cell.textContent = value || "";
+        row.appendChild(cell);
+      });
+    tbody.appendChild(row);
+  });
+}
+
+function formatDate(iso) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso || "";
+  return date.toLocaleString("es-SV", { hour12: true });
+}
+
+function downloadJson(filename, data) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+function track(name, extra) {
+  window.dataLayer = window.dataLayer || [];
+  const payload = { event: name };
+  if (extra && extra.interest) payload.interest = extra.interest;
+  if (extra && extra.level) payload.level = extra.level;
+  if (extra && extra.field) payload.field = extra.field;
+  window.dataLayer.push(payload);
+}
