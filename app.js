@@ -2,7 +2,6 @@ const WHATSAPP_NUMBER = "50378298458";
 const EMAIL_TO = "kpchardwaresvhardwaresv@gmail.com";
 const STORAGE_KEY = "kpc-ya-estas-listo-leads";
 const UTM_KEY = "kpc-utm";
-const DEDUPE_MS = 3 * 60 * 1000;
 
 const INTERESTS = [
   "PC gamer completa",
@@ -292,30 +291,9 @@ function setFieldError(fieldName, message) {
 }
 
 function storeLead(input) {
-  return updateLeads((leads) => {
-    const now = Date.now();
-    const existing = leads.find((item) => {
-      return item.phone === input.phone
-        && item.interest === input.interest
-        && item.budget === input.budget
-        && now - Date.parse(item.createdAt) < DEDUPE_MS;
-    });
-
-    if (existing) {
-      existing.name = input.name;
-      existing.level = input.level;
-      existing.comment = input.comment;
-      existing.promoConsent = input.promoConsent;
-      existing.userId = input.userId || "";
-      existing.userEmail = input.userEmail || "";
-      existing.accountName = input.accountName || "";
-      return { lead: existing, reused: true };
-    }
-
-    const created = new Date();
-    const lead = {
-      id: makeId(created),
-      createdAt: created.toISOString(),
+  return postStore({
+    action: "lead",
+    lead: {
       name: input.name,
       phone: input.phone,
       interest: input.interest,
@@ -326,13 +304,8 @@ function storeLead(input) {
       userId: input.userId || "",
       userEmail: input.userEmail || "",
       accountName: input.accountName || "",
-      source: campaignSource,
-      status: "nuevo",
-      whatsappOpenedAt: "",
-      emailOpenedAt: ""
-    };
-    leads.push(lead);
-    return { lead, reused: false };
+      source: campaignSource
+    }
   });
 }
 
@@ -345,43 +318,12 @@ function makeId(date) {
 }
 
 function loadLeads() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const data = JSON.parse(raw);
-    return Array.isArray(data) ? data : null;
-  } catch (error) {
-    return null;
-  }
-}
-
-function saveLeads(leads) {
-  const json = JSON.stringify(leads);
-  localStorage.setItem(STORAGE_KEY, json);
-  const written = localStorage.getItem(STORAGE_KEY);
-  if (written !== json) throw new Error("El JSON no quedó guardado");
-}
-
-let leadsQueue = Promise.resolve();
-
-function updateLeads(mutator) {
-  const run = leadsQueue.then(async () => {
-    const leads = loadLeads();
-    if (!leads) throw new Error("No se pudo leer el JSON");
-    const result = await mutator(leads);
-    saveLeads(leads);
-    return result;
-  });
-  leadsQueue = run.then(() => {}, () => {});
-  return run;
+  return sharedLeads;
 }
 
 function stamp(id, field) {
-  updateLeads((leads) => {
-    const lead = leads.find((item) => item.id === id);
-    if (!lead || lead[field]) return;
-    lead[field] = new Date().toISOString();
-    lastLead = lead;
+  postStore({ action: "stamp", id, field }).then((data) => {
+    if (data.lead) lastLead = data.lead;
   }).catch(() => {});
 }
 
@@ -485,8 +427,8 @@ function openSendBox(lead) {
   document.querySelector("#choose-whatsapp").href = whatsappUrl(lead);
   document.querySelector("#choose-gmail").href = emailUrl(lead);
   document.querySelector("#send-note").textContent = saved
-    ? "WhatsApp abre el chat. Gmail abre su ventana de redacción, con el mensaje listo. Si tu cuenta de Google es de una universidad, Gmail puede avisar que el correo de KPC es externo: el texto ya está escrito, pulsa Enviar. La solicitud ya quedó registrada en este equipo."
-    : "No pudimos registrar la solicitud en este equipo. Aun así puedes enviar este mensaje.";
+    ? "WhatsApp abre el chat. Gmail abre su ventana de redacción, con el mensaje listo. Si tu cuenta de Google es de una universidad, Gmail puede avisar que el correo de KPC es externo: el texto ya está escrito, pulsa Enviar. La solicitud ya quedó registrada."
+    : "No pudimos registrar la solicitud. Aun así puedes enviar este mensaje.";
   const box = document.querySelector("#send-box");
   if (!box.open) box.showModal();
 }
@@ -796,8 +738,8 @@ function setupAccounts() {
     if (event.target.id === "quote-detail") event.currentTarget.close();
   });
 
-  ensureAdmin()
-    .then(() => ensureSamples())
+  ensureSharedStore()
+    .catch(() => {})
     .then(() => {
       renderSession();
       if (location.hash === "#panel" && currentUser() && currentUser().role === "administrador") {
@@ -888,9 +830,8 @@ async function submitAccount() {
     showAccountError("La contraseña debe tener al menos 8 caracteres.");
     return;
   }
-  const users = loadUsers();
-  if (!users) {
-    showAccountError("No se pudo leer las cuentas guardadas.");
+  if (!sharedReady) {
+    showAccountError("No se pudieron cargar las cuentas. Recarga la página.");
     return;
   }
 
@@ -913,14 +854,8 @@ async function submitAccount() {
       createdAt: created.toISOString()
     };
     try {
-      await updateUsers((list) => {
-        if (list.some((user) => user.email === email)) {
-          const exists = new Error("exists");
-          exists.code = "exists";
-          throw exists;
-        }
-        list.push(account);
-      });
+      const saved = await postStore({ action: "register", account });
+      startSession(saved.user);
     } catch (error) {
       if (error.code === "exists") {
         askForPassword(email);
@@ -929,25 +864,32 @@ async function submitAccount() {
       showAccountError("No se pudo guardar la cuenta. Inténtalo de nuevo.");
       return;
     }
-    startSession(account);
     return;
   }
 
-  const match = users.find((user) => user.email === email);
-  if (!match) {
-    setAccountMode("register");
-    document.querySelector("#account-email").value = email;
-    document.querySelector("#account-password").value = password;
-    document.querySelector("#account-confirm").value = "";
-    showAccountError("No hay una cuenta con ese correo. Completa tu nombre para crearla.");
-    document.querySelector("#account-name").focus();
-    return;
+  try {
+    const saved = await postStore({
+      action: "login",
+      email,
+      passwordHash: await hashPassword(password, email)
+    });
+    startSession(saved.user);
+  } catch (error) {
+    if (error.code === "missing") {
+      setAccountMode("register");
+      document.querySelector("#account-email").value = email;
+      document.querySelector("#account-password").value = password;
+      document.querySelector("#account-confirm").value = "";
+      showAccountError("No hay una cuenta con ese correo. Completa tu nombre para crearla.");
+      document.querySelector("#account-name").focus();
+      return;
+    }
+    if (error.code === "password") {
+      showAccountError("La contraseña no coincide con ese correo.");
+      return;
+    }
+    showAccountError("No se pudo iniciar sesión. Inténtalo de nuevo.");
   }
-  if (match.passwordHash !== await hashPassword(password, email)) {
-    showAccountError("La contraseña no coincide con ese correo.");
-    return;
-  }
-  startSession(match);
 }
 
 function askForPassword(email) {
@@ -999,7 +941,9 @@ function renderSession() {
   if (!user) {
     guest.forEach((item) => { item.hidden = false; });
     bar.hidden = true;
-    note.textContent = "Para enviar la cotización, inicia sesión o crea tu cuenta.";
+    note.textContent = sharedReady
+      ? "Para enviar la cotización, inicia sesión o crea tu cuenta."
+      : "No se pudieron cargar las cuentas. Recarga la página.";
     return;
   }
   guest.forEach((item) => { item.hidden = true; });
@@ -1039,144 +983,73 @@ function currentUser() {
   try {
     const id = localStorage.getItem(SESSION_KEY);
     if (!id) return null;
-    const users = loadUsers();
-    if (!users) return null;
-    return users.find((user) => user.id === id) || null;
+    return loadUsers().find((user) => user.id === id) || null;
   } catch (error) {
     return null;
   }
+}
+
+const MIGRATED_KEY = "kpc-ya-estas-listo-shared";
+let sharedUsers = [];
+let sharedLeads = [];
+let sharedPreference = null;
+let sharedReady = false;
+
+function applyStore(data) {
+  if (!data) return;
+  if (Array.isArray(data.users)) sharedUsers = data.users;
+  if (Array.isArray(data.leads)) sharedLeads = data.leads;
+  if (data.preference) sharedPreference = data.preference;
 }
 
 function loadUsers() {
+  return sharedUsers;
+}
+
+async function postStore(body) {
+  const response = await fetch("/api/store", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  let data = {};
   try {
-    const raw = localStorage.getItem(USERS_KEY);
-    if (!raw) return [];
-    const data = JSON.parse(raw);
-    return Array.isArray(data) ? data : null;
+    data = await response.json();
   } catch (error) {
-    return null;
+    data = {};
+  }
+  if (!response.ok) {
+    const failure = new Error(data.message || "No se pudo guardar.");
+    failure.code = data.code || "";
+    throw failure;
+  }
+  applyStore(data);
+  return data;
+}
+
+function readLocalArray(key) {
+  try {
+    const data = JSON.parse(localStorage.getItem(key) || "[]");
+    return Array.isArray(data) ? data : [];
+  } catch (error) {
+    return [];
   }
 }
 
-function saveUsers(users) {
-  const json = JSON.stringify(users);
-  localStorage.setItem(USERS_KEY, json);
-  if (localStorage.getItem(USERS_KEY) !== json) throw new Error("La cuenta no quedó guardada");
-}
-
-let usersQueue = Promise.resolve();
-
-function updateUsers(mutator) {
-  const run = usersQueue.then(async () => {
-    const users = loadUsers();
-    if (!users) throw new Error("No se pudo leer las cuentas guardadas.");
-    await mutator(users);
-    saveUsers(users);
-  });
-  usersQueue = run.then(() => {}, () => {});
-  return run;
-}
-
-const SAMPLE_PASSWORD = "ClienteKPC26";
-const SAMPLE_CLIENTS = [
-  ["CLI-C01", "Camila Herrera", "camila.herrera@correo.com", "2026-11-18T14:10:00.000Z"],
-  ["CLI-C02", "Diego Molina", "diego.molina@correo.com", "2026-11-19T16:05:00.000Z"],
-  ["CLI-C03", "Valeria Cruz", "valeria.cruz@correo.com", "2026-11-20T13:40:00.000Z"],
-  ["CLI-C04", "Andrés Pineda", "andres.pineda@correo.com", "2026-11-21T18:15:00.000Z"],
-  ["CLI-C05", "Sofía Ramírez", "sofia.ramirez@correo.com", "2026-11-19T11:25:00.000Z"],
-  ["CLI-C06", "Luis Gómez", "luis.gomez@correo.com", "2026-11-23T15:50:00.000Z"],
-  ["CLI-C07", "Mariana Solís", "mariana.solis@correo.com", "2026-11-25T12:05:00.000Z"],
-  ["CLI-C08", "Pablo Quintanilla", "pablo.quintanilla@correo.com", "2026-11-22T17:30:00.000Z"],
-  ["CLI-C09", "Elena Vásquez", "elena.vasquez@correo.com", "2026-11-26T19:10:00.000Z"],
-  ["CLI-C10", "Ricardo Mejía", "ricardo.mejia@correo.com", "2026-11-20T09:45:00.000Z"],
-  ["CLI-C11", "Natalia Flores", "natalia.flores@correo.com", "2026-11-24T20:20:00.000Z"],
-  ["CLI-C12", "Jorge Castillo", "jorge.castillo@correo.com", "2026-11-26T10:12:00.000Z"]
-];
-
-const SAMPLE_QUOTES = [
-  ["KPC-20261118-C1A2", "2026-11-18T15:20:00.000Z", "CLI-C01", "Camila Herrera", "camila.herrera@correo.com", "+503 7011-2201", "PC gamer completa", "Más de $2,500", "Nivel avanzado", "Quiero el nivel avanzado con Ryzen 7 7800X3D y RTX 4070 Ti. Juego en 1440p y también edito video. El monitor de la foto no lo necesito, ya tengo uno.", true],
-  ["KPC-20261122-C1B4", "2026-11-22T19:05:00.000Z", "CLI-C01", "Camila Herrera", "camila.herrera@correo.com", "+503 7011-2201", "Actualización o componentes", "$1,200 a $1,800", "RTX 4060 8 GB", "Si el nivel avanzado se pasa de presupuesto, cotícenme solo la RTX 4060 para actualizar la PC que ya tengo.", false],
-  ["KPC-20261119-D2M8", "2026-11-19T16:40:00.000Z", "CLI-C02", "Diego Molina", "diego.molina@correo.com", "+503 7890-4412", "PC gamer completa", "$1,800 a $2,500", "Nivel intermedio", "Busco el nivel intermedio para jugar y hacer streams. ¿El gabinete y la fuente van incluidos en la cotización?", false],
-  ["KPC-20261120-V3C1", "2026-11-20T14:12:00.000Z", "CLI-C03", "Valeria Cruz", "valeria.cruz@correo.com", "+503 7204-8831", "Accesorios", "$800 a $1,200", "Monitor AOC 24 pulgadas", "Quiero el monitor AOC de 24 pulgadas, Full HD y 180 Hz, para acompañar el equipo que ya tengo.", true],
-  ["KPC-20261121-A4P6", "2026-11-21T18:48:00.000Z", "CLI-C04", "Andrés Pineda", "andres.pineda@correo.com", "+503 6102-3390", "Necesito asesoría", "Aún no lo sé", "", "No sé qué PC necesito. Juego casual y uso la computadora para la universidad. Quisiera que me orienten antes de elegir un rango.", false],
-  ["KPC-20261119-S5R3", "2026-11-19T11:55:00.000Z", "CLI-C05", "Sofía Ramírez", "sofia.ramirez@correo.com", "+503 7745-1028", "PC gamer completa", "Menos de $800", "Nivel inicial", "Quiero empezar con el nivel inicial. Mi presupuesto está por debajo de $800 y puedo esperar si hay que ajustar componentes.", true],
-  ["KPC-20261124-S5R9", "2026-11-24T13:18:00.000Z", "CLI-C05", "Sofía Ramírez", "sofia.ramirez@correo.com", "+503 7745-1028", "Actualización o componentes", "$800 a $1,200", "Memoria RAM DDR5 32 GB", "También me interesa la RAM DDR5 de 32 GB, pero confirmen si es compatible con el nivel inicial. Sé que esa plataforma usa DDR4.", false],
-  ["KPC-20261123-L6G2", "2026-11-23T16:22:00.000Z", "CLI-C06", "Luis Gómez", "luis.gomez@correo.com", "+503 6988-5510", "Actualización o componentes", "$1,200 a $1,800", "Ryzen 7 5800X y placa B550", "Quiero cotizar el Ryzen 7 5800X y la placa B550 por separado. Mi equipo actual usa DDR4, así que no quiero mezclarlo con RAM DDR5.", false],
-  ["KPC-20261125-M7S4", "2026-11-25T12:36:00.000Z", "CLI-C07", "Mariana Solís", "mariana.solis@correo.com", "+503 7550-9088", "PC gamer completa", "Más de $2,500", "Nivel avanzado", "Quiero el nivel avanzado completo. Confirmen si incluye mantenimiento de agencia por un año y qué cubre.", true],
-  ["KPC-20261122-P8Q7", "2026-11-22T17:58:00.000Z", "CLI-C08", "Pablo Quintanilla", "pablo.quintanilla@correo.com", "+503 6301-7744", "Accesorios", "$1,200 a $1,800", "Monitor Gigabyte 27 pulgadas", "Me interesa el monitor Gigabyte de 27 pulgadas, QHD y 180 Hz. ¿El precio es solo del monitor?", false],
-  ["KPC-20261120-R0M1", "2026-11-20T10:08:00.000Z", "CLI-C10", "Ricardo Mejía", "ricardo.mejia@correo.com", "+503 7844-2190", "Actualización o componentes", "$800 a $1,200", "SSD NVMe 1 TB", "Quiero el SSD NVMe de 1 TB para reemplazar el disco de mi PC. No necesito cambiar el resto todavía.", false],
-  ["KPC-20261126-R0M5", "2026-11-26T09:30:00.000Z", "CLI-C10", "Ricardo Mejía", "ricardo.mejia@correo.com", "+503 7844-2190", "Necesito asesoría", "Menos de $800", "Mantenimiento y soporte poscompra", "Quiero conocer el mantenimiento y soporte. ¿Aplica mantenimiento de agencia gratuito por un año? Quisiera confirmar cobertura y frecuencia.", true],
-  ["KPC-20261124-N1F8", "2026-11-24T20:44:00.000Z", "CLI-C11", "Natalia Flores", "natalia.flores@correo.com", "+503 7219-4405", "PC gamer completa", "$1,800 a $2,500", "Nivel intermedio", "Quiero cotizar el nivel intermedio, con Ryzen 7 7700, RTX 4060, 32 GB DDR5 y SSD de 1 TB. Lo quiero para jugar y editar fotos.", true],
-  ["KPC-20261126-J2C6", "2026-11-26T10:40:00.000Z", "CLI-C12", "Jorge Castillo", "jorge.castillo@correo.com", "+503 6455-1182", "PC gamer completa", "$800 a $1,200", "Nivel inicial", "", false]
-];
-
-async function ensureSamples() {
-  const users = loadUsers();
-  const leads = loadLeads();
-  if (!users || !leads) return;
-  const pendingUsers = [];
-  for (const [id, name, email, createdAt] of SAMPLE_CLIENTS) {
-    if (users.some((user) => user.id === id || user.email === email)) continue;
-    pendingUsers.push({
-      id,
-      name,
-      email,
-      passwordHash: await hashPassword(SAMPLE_PASSWORD, email),
-      role: "cliente",
-      createdAt
-    });
+async function ensureSharedStore() {
+  const response = await fetch("/api/store", { cache: "no-store" });
+  if (!response.ok) throw new Error("store");
+  applyStore(await response.json());
+  sharedReady = true;
+  if (localStorage.getItem(MIGRATED_KEY) === "1") return;
+  const users = readLocalArray(USERS_KEY).filter((user) => user && user.email && user.passwordHash && user.id);
+  const leads = readLocalArray(STORAGE_KEY).filter((lead) => lead && lead.id && lead.phone);
+  try {
+    if (users.length || leads.length) applyStore(await postStore({ action: "import", users, leads }));
+    localStorage.setItem(MIGRATED_KEY, "1");
+  } catch (error) {
+    sharedReady = true;
   }
-  if (pendingUsers.length) {
-    await updateUsers((list) => {
-      pendingUsers.forEach((account) => {
-        if (list.some((user) => user.id === account.id || user.email === account.email)) return;
-        list.push(account);
-      });
-    });
-  }
-
-  const missingLead = SAMPLE_QUOTES.some(([id]) => !leads.some((lead) => lead.id === id));
-  if (!missingLead) return;
-  await updateLeads((list) => {
-    for (const [id, createdAt, userId, name, email, phone, interest, budget, level, comment, promoConsent] of SAMPLE_QUOTES) {
-      if (list.some((lead) => lead.id === id)) continue;
-      list.push({
-        id,
-        createdAt,
-        name,
-        phone,
-        interest,
-        budget,
-        level,
-        comment,
-        promoConsent,
-        userId,
-        userEmail: email,
-        accountName: name,
-        source: "",
-        status: "nuevo",
-        whatsappOpenedAt: "",
-        emailOpenedAt: ""
-      });
-    }
-  });
-}
-
-async function ensureAdmin() {
-  const users = loadUsers();
-  if (!users || users.some((user) => user.role === "administrador")) return;
-  const passwordHash = await hashPassword(ADMIN_PASSWORD, ADMIN_EMAIL);
-  await updateUsers((list) => {
-    if (list.some((user) => user.role === "administrador" || user.email === ADMIN_EMAIL)) return;
-    list.push({
-      id: "ADM-KPC",
-      name: "Administración KPC",
-      email: ADMIN_EMAIL,
-      passwordHash,
-      role: "administrador",
-      createdAt: new Date().toISOString()
-    });
-  });
 }
 
 async function hashPassword(password, email) {
@@ -1184,8 +1057,6 @@ async function hashPassword(password, email) {
   const digest = await crypto.subtle.digest("SHA-256", data);
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
-
-const PREFERENCE_KEY = "kpc-ya-estas-listo-preference";
 
 function defaultPreference() {
   return {
@@ -1197,28 +1068,12 @@ function defaultPreference() {
 }
 
 function loadPreference() {
-  const fallback = defaultPreference();
-  try {
-    const raw = localStorage.getItem(PREFERENCE_KEY);
-    if (!raw) return fallback;
-    const data = JSON.parse(raw);
-    const minQuotes = Math.min(20, Math.max(1, Number(data.minQuotes) || fallback.minQuotes));
-    const budgets = Array.isArray(data.budgets)
-      ? data.budgets.filter((item) => BUDGETS.includes(item))
-      : fallback.budgets;
-    return {
-      useQuotes: data.useQuotes !== false,
-      minQuotes,
-      useBudget: data.useBudget !== false,
-      budgets
-    };
-  } catch (error) {
-    return fallback;
-  }
+  return sharedPreference || defaultPreference();
 }
 
 function savePreference(rule) {
-  localStorage.setItem(PREFERENCE_KEY, JSON.stringify(rule));
+  sharedPreference = rule;
+  return postStore({ action: "preference", preference: rule });
 }
 
 function preferenceSummary(rule) {
@@ -1250,19 +1105,25 @@ function setupPreferenceForm() {
   });
   document.querySelector("#pref-use-quotes").addEventListener("change", syncPreferenceFields);
   document.querySelector("#pref-use-budget").addEventListener("change", syncPreferenceFields);
-  document.querySelector("#pref-form").addEventListener("submit", (event) => {
+  document.querySelector("#pref-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     const minQuotes = Math.min(20, Math.max(1, Number(document.querySelector("#pref-min-quotes").value) || 1));
     const budgets = Array.from(document.querySelectorAll("[data-pref-budget]:checked"), (input) => input.value);
-    savePreference({
-      useQuotes: document.querySelector("#pref-use-quotes").checked,
-      minQuotes,
-      useBudget: document.querySelector("#pref-use-budget").checked,
-      budgets
-    });
-    renderPanel();
     const saved = document.querySelector("#pref-saved");
-    saved.hidden = false;
+    try {
+      await savePreference({
+        useQuotes: document.querySelector("#pref-use-quotes").checked,
+        minQuotes,
+        useBudget: document.querySelector("#pref-use-budget").checked,
+        budgets
+      });
+      renderPanel();
+      saved.textContent = "Criterio guardado. La lista y las gráficas ya usan esta regla.";
+      saved.hidden = false;
+    } catch (error) {
+      saved.textContent = "No se pudo guardar el criterio. Inténtalo de nuevo.";
+      saved.hidden = false;
+    }
   });
 }
 
