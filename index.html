@@ -485,8 +485,7 @@
           <button class="button button-primary" id="submit-lead" type="submit">Solicitar cotización</button>
           <div id="form-status" class="form-status" role="status" aria-live="polite"></div>
           <div id="send-actions" class="send-actions" hidden>
-            <a class="button button-primary" id="send-whatsapp" href="https://wa.me/50378298458" target="_blank" rel="noopener noreferrer">Enviar WhatsApp</a>
-            <a class="button button-secondary" id="send-email" href="https://mail.google.com/mail/?extsrc=mailto&amp;url=mailto%3Akpchardwaresvhardwaresv%40gmail.com%3Fsubject%3DCotizaci%25C3%25B3n%2520KPC%2520Hardware" target="_blank" rel="noopener noreferrer">Enviar por Gmail</a>
+            <button class="button button-secondary" id="reopen-send" type="button">Elegir cómo enviarla</button>
           </div>
         </form>
       </div>
@@ -527,7 +526,7 @@
         </details>
         <details>
           <summary>¿Qué pasa al enviar mis datos?</summary>
-          <p>Los usamos solo para preparar tu cotización. Al enviar, se abre WhatsApp o Gmail con el mensaje listo para que lo confirmes.</p>
+          <p>Los usamos solo para preparar tu cotización. Si ya iniciaste sesión, eliges enviarla por WhatsApp, por Gmail o por ambos, y confirmas el mensaje en esa aplicación.</p>
         </details>
       </div>
     </section>
@@ -632,6 +631,23 @@
     <div id="detail-body"></div>
   </dialog>
 
+  <dialog id="send-box" class="account send-box">
+    <button class="account-x" id="send-close" type="button" aria-label="Cerrar">×</button>
+    <h2>Enviar cotización</h2>
+    <p id="send-lead" class="fine"></p>
+    <div class="mail-card">
+      <p><span>Para</span> <strong id="send-to"></strong></p>
+      <p><span>Asunto</span> <strong id="send-subject"></strong></p>
+      <pre id="send-preview"></pre>
+    </div>
+    <div class="send-choices">
+      <button class="button button-primary" id="choose-whatsapp" type="button">Enviar por WhatsApp</button>
+      <button class="button button-secondary" id="choose-gmail" type="button">Enviar por Gmail</button>
+      <button class="button button-ghost send-both" id="choose-both" type="button">Enviar por ambos</button>
+    </div>
+    <p id="send-note" class="fine"></p>
+  </dialog>
+
   <dialog id="account" class="account">
     <form id="account-form">
       <button class="account-x" id="account-close" type="button" aria-label="Cerrar">×</button>
@@ -677,7 +693,7 @@
       <div>
         <p class="footer-brand">KPC Hardware</p>
         <p>WhatsApp: <a href="https://wa.me/50378298458">+503 7829 8458</a></p>
-        <p>Correo: <a id="footer-email" href="https://mail.google.com/mail/?extsrc=mailto&amp;url=mailto%3Akpchardwaresvhardwaresv%40gmail.com%3Fsubject%3DCotizaci%25C3%25B3n%2520KPC%2520Hardware" target="_blank" rel="noopener noreferrer">kpchardwaresvhardwaresv@gmail.com</a></p>
+        <p>Correo: <a id="footer-email" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=kpchardwaresvhardwaresv@gmail.com&amp;su=Cotizaci%C3%B3n%20KPC%20Hardware" target="_blank" rel="noopener noreferrer">kpchardwaresvhardwaresv@gmail.com</a></p>
         <p>Lunes a sábado, 9:00 a. m. a 5:30 p. m.</p>
         <p class="fine">El 27 y 28 de noviembre de 2026 atendemos de 9:00 a. m. a 7:00 p. m.</p>
       </div>

@@ -1050,6 +1050,55 @@ body.is-admin #panel { padding-top: 1.5rem; }
 
 .account .button { width: 100%; margin-top: 0.35rem; }
 
+.send-box { width: min(36rem, calc(100% - 2rem)); }
+
+.mail-card {
+  margin: 0.95rem 0 0.35rem;
+  padding: 0.95rem 1rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.95rem;
+  background: #12101c;
+}
+
+.mail-card p {
+  display: grid;
+  grid-template-columns: 4.4rem 1fr;
+  gap: 0.25rem 0.7rem;
+  margin: 0 0 0.4rem;
+  font-size: 0.92rem;
+}
+
+.mail-card p span { color: var(--muted); }
+
+.mail-card strong { font-weight: 600; overflow-wrap: anywhere; }
+
+.mail-card pre {
+  margin: 0.75rem 0 0;
+  max-height: 13rem;
+  overflow: auto;
+  padding: 0.75rem 0.8rem;
+  border-radius: 0.7rem;
+  background: #1c1930;
+  white-space: pre-wrap;
+  font: 400 0.9rem/1.45 var(--font);
+  color: var(--ink);
+}
+
+.send-choices {
+  display: grid;
+  gap: 0.15rem;
+  margin-top: 0.85rem;
+}
+
+.send-box .send-choices .button { margin-top: 0.45rem; }
+
+.send-both {
+  border-color: var(--red);
+  color: var(--ink);
+}
+
+.send-both:hover { background: rgba(250, 47, 30, 0.14); color: var(--ink); }
+
 .account-switch {
   display: block;
   width: 100%;

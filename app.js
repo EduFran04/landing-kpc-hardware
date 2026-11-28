@@ -147,17 +147,7 @@ form.addEventListener("submit", (event) => {
   sendQuote(lead, user);
 });
 
-document.querySelector("#send-whatsapp").addEventListener("click", () => {
-  if (!lastLead) return;
-  stamp(lastLead.id, "whatsappOpenedAt");
-  track("whatsapp_click");
-});
-
-document.querySelector("#send-email").addEventListener("click", () => {
-  if (!lastLead) return;
-  stamp(lastLead.id, "emailOpenedAt");
-  track("email_click");
-});
+setupSendBox();
 
 function readCampaignSource() {
   const allowed = ["utm_source", "utm_medium", "utm_campaign", "utm_content"];
@@ -393,24 +383,16 @@ function stamp(id, field) {
 function showSuccess(lead, reused) {
   statusBox.className = "form-status is-ok";
   statusBox.textContent = reused
-    ? `Ya tenemos esta solicitud. Referencia ${lead.id}. Puedes confirmarla por WhatsApp o por Gmail.`
-    : `Solicitud lista. Referencia ${lead.id}. Confirma el envío por WhatsApp o por Gmail.`;
+    ? `Ya tenemos esta solicitud. Referencia ${lead.id}. Elige cómo enviarla.`
+    : `Solicitud lista. Referencia ${lead.id}. Elige cómo enviarla.`;
   sendActions.hidden = false;
 }
 
 function showFailure(input) {
-  lastLead = null;
   statusBox.className = "form-status is-bad";
-  statusBox.textContent = "No pudimos registrar la solicitud. Inténtalo de nuevo o escríbenos por WhatsApp.";
+  statusBox.textContent = "No pudimos registrar la solicitud. Puedes enviarla por WhatsApp o por Gmail.";
   sendActions.hidden = false;
-  const draft = Object.assign({ id: "sin-registro", promoConsent: false }, input);
-  document.querySelector("#send-whatsapp").href = whatsappUrl(draft);
-  document.querySelector("#send-email").href = emailUrl(draft);
-}
-
-function prepareChannels(lead) {
-  document.querySelector("#send-whatsapp").href = whatsappUrl(lead);
-  document.querySelector("#send-email").href = emailUrl(lead);
+  openSendBox(Object.assign({ id: "sin-registro", promoConsent: false }, input));
 }
 
 function quoteMessage(lead) {
@@ -471,15 +453,66 @@ function whatsappUrl(lead) {
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(messageText(lead))}`;
 }
 
-function emailUrl(lead) {
-  const subject = lead && lead.name
+function emailSubject(lead) {
+  return lead && lead.name
     ? `Cotización KPC Hardware — ${lead.name}`
     : "Cotización KPC Hardware";
-  const mailto = `mailto:${EMAIL_TO}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(emailBody(lead))}`;
-  return `https://mail.google.com/mail/?extsrc=mailto&url=${encodeURIComponent(mailto)}`;
 }
 
-document.querySelector("#send-email").href = emailUrl(null);
+function emailUrl(lead) {
+  const params = new URLSearchParams();
+  params.set("view", "cm");
+  params.set("fs", "1");
+  params.set("to", EMAIL_TO);
+  params.set("su", emailSubject(lead));
+  params.set("body", emailBody(lead));
+  return `https://mail.google.com/mail/?${params.toString()}`;
+}
+
+function openSendBox(lead) {
+  lastLead = lead;
+  const saved = Boolean(lead && lead.id && lead.id !== "sin-registro");
+  document.querySelector("#send-lead").textContent = saved
+    ? `Referencia ${lead.id}. Elige WhatsApp, Gmail o ambos.`
+    : "Elige WhatsApp, Gmail o ambos.";
+  document.querySelector("#send-to").textContent = EMAIL_TO;
+  document.querySelector("#send-subject").textContent = emailSubject(lead);
+  document.querySelector("#send-preview").textContent = quoteMessage(lead);
+  document.querySelector("#send-note").textContent = saved
+    ? "Se abre WhatsApp o Gmail con este mensaje. Inicia sesión si te lo pide y pulsa Enviar. La solicitud ya quedó registrada en este equipo."
+    : "No pudimos registrar la solicitud en este equipo. Aun así puedes enviar este mensaje.";
+  const box = document.querySelector("#send-box");
+  if (!box.open) box.showModal();
+}
+
+function deliverQuote(channel) {
+  if (!lastLead) return;
+  if (channel === "whatsapp" || channel === "both") {
+    stamp(lastLead.id, "whatsappOpenedAt");
+    track("whatsapp_click");
+    openChannel(whatsappUrl(lastLead));
+  }
+  if (channel === "gmail" || channel === "both") {
+    stamp(lastLead.id, "emailOpenedAt");
+    track("email_click");
+    openChannel(emailUrl(lastLead));
+  }
+}
+
+function setupSendBox() {
+  const sendBox = document.querySelector("#send-box");
+  document.querySelector("#send-close").addEventListener("click", () => sendBox.close());
+  sendBox.addEventListener("click", (event) => {
+    if (event.target === sendBox) sendBox.close();
+  });
+  document.querySelector("#reopen-send").addEventListener("click", () => {
+    if (lastLead) openSendBox(lastLead);
+  });
+  document.querySelector("#choose-whatsapp").addEventListener("click", () => deliverQuote("whatsapp"));
+  document.querySelector("#choose-gmail").addEventListener("click", () => deliverQuote("gmail"));
+  document.querySelector("#choose-both").addEventListener("click", () => deliverQuote("both"));
+}
+
 document.querySelector("#footer-email").href = emailUrl(null);
 
 function openChannel(url) {
@@ -937,7 +970,7 @@ function renderSession() {
     renderPanel();
     return;
   }
-  note.textContent = `Sesión de ${user.name}. La cotización se enviará con este nombre.`;
+  note.textContent = `Sesión de ${user.name}. Al cotizar eliges WhatsApp, Gmail o ambos.`;
 }
 
 function sendQuote(lead, user) {
@@ -950,10 +983,8 @@ function sendQuote(lead, user) {
     const saved = storeLead(lead);
     lastLead = saved.lead;
     showSuccess(saved.lead, saved.reused);
-    prepareChannels(saved.lead);
+    openSendBox(saved.lead);
     track("lead_submit_success");
-    openChannel(whatsappUrl(saved.lead));
-    openChannel(emailUrl(saved.lead));
     if (currentUser() && currentUser().role === "administrador") renderPanel();
   } catch (error) {
     showFailure(lead);
