@@ -1404,6 +1404,30 @@ function renderPanel() {
   });
   document.querySelector("#quotes-empty").hidden = leads.length > 0;
   quoteRows.closest(".table-wrap").hidden = leads.length === 0;
+
+  const promoRows = document.querySelector("#promo-rows");
+  promoRows.replaceChildren();
+  leads.slice().sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).forEach((lead) => {
+    const row = document.createElement("tr");
+    row.className = "is-openable";
+    [lead.accountName || lead.name, lead.userEmail || "—", lead.id, formatWhen(lead.createdAt), lead.level || lead.interest || "—"]
+      .forEach((value) => {
+        const cell = document.createElement("td");
+        cell.textContent = value || "";
+        row.appendChild(cell);
+      });
+    const status = document.createElement("td");
+    const badge = document.createElement("span");
+    badge.className = lead.promoConsent ? "badge" : "badge is-plain";
+    badge.textContent = lead.promoConsent ? "Pidió promociones" : "No pidió";
+    status.appendChild(badge);
+    row.appendChild(status);
+    row.appendChild(detailCell(() => openQuoteDetail(lead), `Ver solicitud ${lead.id}`));
+    row.addEventListener("click", () => openQuoteDetail(lead));
+    promoRows.appendChild(row);
+  });
+  document.querySelector("#promos-empty").hidden = leads.length > 0;
+  promoRows.closest(".table-wrap").hidden = leads.length === 0;
 }
 
 function detailCell(open, label) {
