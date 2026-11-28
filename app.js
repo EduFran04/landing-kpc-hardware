@@ -292,52 +292,48 @@ function setFieldError(fieldName, message) {
 }
 
 function storeLead(input) {
-  const leads = loadLeads();
-  if (!leads) throw new Error("No se pudo leer el JSON");
+  return updateLeads((leads) => {
+    const now = Date.now();
+    const existing = leads.find((item) => {
+      return item.phone === input.phone
+        && item.interest === input.interest
+        && item.budget === input.budget
+        && now - Date.parse(item.createdAt) < DEDUPE_MS;
+    });
 
-  const now = Date.now();
-  const existing = leads.find((item) => {
-    return item.phone === input.phone
-      && item.interest === input.interest
-      && item.budget === input.budget
-      && now - Date.parse(item.createdAt) < DEDUPE_MS;
+    if (existing) {
+      existing.name = input.name;
+      existing.level = input.level;
+      existing.comment = input.comment;
+      existing.promoConsent = input.promoConsent;
+      existing.userId = input.userId || "";
+      existing.userEmail = input.userEmail || "";
+      existing.accountName = input.accountName || "";
+      return { lead: existing, reused: true };
+    }
+
+    const created = new Date();
+    const lead = {
+      id: makeId(created),
+      createdAt: created.toISOString(),
+      name: input.name,
+      phone: input.phone,
+      interest: input.interest,
+      budget: input.budget,
+      level: input.level,
+      comment: input.comment,
+      promoConsent: input.promoConsent,
+      userId: input.userId || "",
+      userEmail: input.userEmail || "",
+      accountName: input.accountName || "",
+      source: campaignSource,
+      status: "nuevo",
+      whatsappOpenedAt: "",
+      emailOpenedAt: ""
+    };
+    leads.push(lead);
+    return { lead, reused: false };
   });
-
-  if (existing) {
-    existing.name = input.name;
-    existing.level = input.level;
-    existing.comment = input.comment;
-    existing.promoConsent = input.promoConsent;
-    existing.userId = input.userId || "";
-    existing.userEmail = input.userEmail || "";
-    existing.accountName = input.accountName || "";
-    saveLeads(leads);
-    return { lead: existing, reused: true };
-  }
-
-  const created = new Date();
-  const lead = {
-    id: makeId(created),
-    createdAt: created.toISOString(),
-    name: input.name,
-    phone: input.phone,
-    interest: input.interest,
-    budget: input.budget,
-    level: input.level,
-    comment: input.comment,
-    promoConsent: input.promoConsent,
-    userId: input.userId || "",
-    userEmail: input.userEmail || "",
-    accountName: input.accountName || "",
-    source: campaignSource,
-    status: "nuevo",
-    whatsappOpenedAt: "",
-    emailOpenedAt: ""
-  };
-
-  leads.push(lead);
-  saveLeads(leads);
-  return { lead, reused: false };
 }
 
 function makeId(date) {
@@ -366,18 +362,27 @@ function saveLeads(leads) {
   if (written !== json) throw new Error("El JSON no quedó guardado");
 }
 
-function stamp(id, field) {
-  const leads = loadLeads();
-  if (!leads) return;
-  const lead = leads.find((item) => item.id === id);
-  if (!lead || lead[field]) return;
-  lead[field] = new Date().toISOString();
-  try {
+let leadsQueue = Promise.resolve();
+
+function updateLeads(mutator) {
+  const run = leadsQueue.then(async () => {
+    const leads = loadLeads();
+    if (!leads) throw new Error("No se pudo leer el JSON");
+    const result = await mutator(leads);
     saveLeads(leads);
+    return result;
+  });
+  leadsQueue = run.then(() => {}, () => {});
+  return run;
+}
+
+function stamp(id, field) {
+  updateLeads((leads) => {
+    const lead = leads.find((item) => item.id === id);
+    if (!lead || lead[field]) return;
+    lead[field] = new Date().toISOString();
     lastLead = lead;
-  } catch (error) {
-    return;
-  }
+  }).catch(() => {});
 }
 
 function showSuccess(lead, reused) {
@@ -461,12 +466,11 @@ function emailSubject(lead) {
 
 function emailUrl(lead) {
   const params = new URLSearchParams();
-  params.set("view", "cm");
-  params.set("fs", "1");
   params.set("to", EMAIL_TO);
   params.set("su", emailSubject(lead));
   params.set("body", emailBody(lead));
-  return `https://mail.google.com/mail/?${params.toString()}`;
+  params.set("tf", "cm");
+  return `https://mail.google.com/mail/u/0/?${params.toString()}`;
 }
 
 function openSendBox(lead) {
@@ -479,7 +483,7 @@ function openSendBox(lead) {
   document.querySelector("#send-subject").textContent = emailSubject(lead);
   document.querySelector("#send-preview").textContent = quoteMessage(lead);
   document.querySelector("#send-note").textContent = saved
-    ? "Se abre WhatsApp o Gmail con este mensaje. Inicia sesión si te lo pide y pulsa Enviar. La solicitud ya quedó registrada en este equipo."
+    ? "WhatsApp abre el chat. Gmail abre su ventana de redacción, con el mensaje listo. Si tu cuenta de Google es de una universidad, Gmail puede avisar que el correo de KPC es externo: el texto ya está escrito, pulsa Enviar. La solicitud ya quedó registrada en este equipo."
     : "No pudimos registrar la solicitud en este equipo. Aun así puedes enviar este mensaje.";
   const box = document.querySelector("#send-box");
   if (!box.open) box.showModal();
@@ -756,6 +760,9 @@ function setupAccounts() {
 
   document.querySelector("#account-switch").addEventListener("click", () => {
     setAccountMode(accountMode === "register" ? "login" : "register");
+    showAccountError("");
+    document.querySelector("#account-password").value = "";
+    document.querySelector("#account-confirm").value = "";
   });
   document.querySelectorAll(".eye").forEach((button) => {
     button.addEventListener("click", () => togglePassword(button));
@@ -832,6 +839,10 @@ function setAccountMode(mode) {
   document.querySelector("#account-switch").hidden = session;
   document.querySelector("#account-switch").textContent = register ? "Iniciar sesión" : "Crear cuenta";
   document.querySelector("#account-logout").hidden = !session;
+  document.querySelector("#account-name").disabled = !register;
+  document.querySelector("#account-confirm").disabled = !register;
+  document.querySelector("#account-email").disabled = session;
+  document.querySelector("#account-password").disabled = session;
   document.querySelector("#account-password").autocomplete = register ? "new-password" : "current-password";
   hidePasswords();
 }
@@ -891,10 +902,6 @@ async function submitAccount() {
       showAccountError("Las contraseñas no coinciden.");
       return;
     }
-    if (users.some((user) => user.email === email)) {
-      showAccountError("Ese correo ya tiene una cuenta. Inicia sesión.");
-      return;
-    }
     const created = new Date();
     const account = {
       id: `CLI-${makeId(created).slice(4)}`,
@@ -904,18 +911,51 @@ async function submitAccount() {
       role: "cliente",
       createdAt: created.toISOString()
     };
-    users.push(account);
-    saveUsers(users);
+    try {
+      await updateUsers((list) => {
+        if (list.some((user) => user.email === email)) {
+          const exists = new Error("exists");
+          exists.code = "exists";
+          throw exists;
+        }
+        list.push(account);
+      });
+    } catch (error) {
+      if (error.code === "exists") {
+        askForPassword(email);
+        return;
+      }
+      showAccountError("No se pudo guardar la cuenta. Inténtalo de nuevo.");
+      return;
+    }
     startSession(account);
     return;
   }
 
   const match = users.find((user) => user.email === email);
-  if (!match || match.passwordHash !== await hashPassword(password, email)) {
-    showAccountError("Correo o contraseña incorrectos.");
+  if (!match) {
+    setAccountMode("register");
+    document.querySelector("#account-email").value = email;
+    document.querySelector("#account-password").value = password;
+    document.querySelector("#account-confirm").value = "";
+    showAccountError("No hay una cuenta con ese correo. Completa tu nombre para crearla.");
+    document.querySelector("#account-name").focus();
+    return;
+  }
+  if (match.passwordHash !== await hashPassword(password, email)) {
+    showAccountError("La contraseña no coincide con ese correo.");
     return;
   }
   startSession(match);
+}
+
+function askForPassword(email) {
+  setAccountMode("login");
+  document.querySelector("#account-email").value = email;
+  document.querySelector("#account-password").value = "";
+  document.querySelector("#account-confirm").value = "";
+  showAccountError("Ese correo ya tiene cuenta. Escribe la contraseña para entrar.");
+  document.querySelector("#account-password").focus();
 }
 
 function startSession(account) {
@@ -973,14 +1013,14 @@ function renderSession() {
   note.textContent = `Sesión de ${user.name}. Al cotizar eliges WhatsApp, Gmail o ambos.`;
 }
 
-function sendQuote(lead, user) {
+async function sendQuote(lead, user) {
   lead.userId = user.id;
   lead.userEmail = user.email;
   lead.accountName = user.name;
   const submitButton = document.querySelector("#submit-lead");
   submitButton.disabled = true;
   try {
-    const saved = storeLead(lead);
+    const saved = await storeLead(lead);
     lastLead = saved.lead;
     showSuccess(saved.lead, saved.reused);
     openSendBox(saved.lead);
@@ -1023,6 +1063,19 @@ function saveUsers(users) {
   if (localStorage.getItem(USERS_KEY) !== json) throw new Error("La cuenta no quedó guardada");
 }
 
+let usersQueue = Promise.resolve();
+
+function updateUsers(mutator) {
+  const run = usersQueue.then(async () => {
+    const users = loadUsers();
+    if (!users) throw new Error("No se pudo leer las cuentas guardadas.");
+    await mutator(users);
+    saveUsers(users);
+  });
+  usersQueue = run.then(() => {}, () => {});
+  return run;
+}
+
 const SAMPLE_PASSWORD = "ClienteKPC26";
 const SAMPLE_CLIENTS = [
   ["CLI-C01", "Camila Herrera", "camila.herrera@correo.com", "2026-11-18T14:10:00.000Z"],
@@ -1060,10 +1113,10 @@ async function ensureSamples() {
   const users = loadUsers();
   const leads = loadLeads();
   if (!users || !leads) return;
-  let usersChanged = false;
+  const pendingUsers = [];
   for (const [id, name, email, createdAt] of SAMPLE_CLIENTS) {
     if (users.some((user) => user.id === id || user.email === email)) continue;
-    users.push({
+    pendingUsers.push({
       id,
       name,
       email,
@@ -1071,48 +1124,58 @@ async function ensureSamples() {
       role: "cliente",
       createdAt
     });
-    usersChanged = true;
   }
-  if (usersChanged) saveUsers(users);
-
-  let leadsChanged = false;
-  for (const [id, createdAt, userId, name, email, phone, interest, budget, level, comment, promoConsent] of SAMPLE_QUOTES) {
-    if (leads.some((lead) => lead.id === id)) continue;
-    leads.push({
-      id,
-      createdAt,
-      name,
-      phone,
-      interest,
-      budget,
-      level,
-      comment,
-      promoConsent,
-      userId,
-      userEmail: email,
-      accountName: name,
-      source: "",
-      status: "nuevo",
-      whatsappOpenedAt: "",
-      emailOpenedAt: ""
+  if (pendingUsers.length) {
+    await updateUsers((list) => {
+      pendingUsers.forEach((account) => {
+        if (list.some((user) => user.id === account.id || user.email === account.email)) return;
+        list.push(account);
+      });
     });
-    leadsChanged = true;
   }
-  if (leadsChanged) saveLeads(leads);
+
+  const missingLead = SAMPLE_QUOTES.some(([id]) => !leads.some((lead) => lead.id === id));
+  if (!missingLead) return;
+  await updateLeads((list) => {
+    for (const [id, createdAt, userId, name, email, phone, interest, budget, level, comment, promoConsent] of SAMPLE_QUOTES) {
+      if (list.some((lead) => lead.id === id)) continue;
+      list.push({
+        id,
+        createdAt,
+        name,
+        phone,
+        interest,
+        budget,
+        level,
+        comment,
+        promoConsent,
+        userId,
+        userEmail: email,
+        accountName: name,
+        source: "",
+        status: "nuevo",
+        whatsappOpenedAt: "",
+        emailOpenedAt: ""
+      });
+    }
+  });
 }
 
 async function ensureAdmin() {
   const users = loadUsers();
   if (!users || users.some((user) => user.role === "administrador")) return;
-  users.push({
-    id: "ADM-KPC",
-    name: "Administración KPC",
-    email: ADMIN_EMAIL,
-    passwordHash: await hashPassword(ADMIN_PASSWORD, ADMIN_EMAIL),
-    role: "administrador",
-    createdAt: new Date().toISOString()
+  const passwordHash = await hashPassword(ADMIN_PASSWORD, ADMIN_EMAIL);
+  await updateUsers((list) => {
+    if (list.some((user) => user.role === "administrador" || user.email === ADMIN_EMAIL)) return;
+    list.push({
+      id: "ADM-KPC",
+      name: "Administración KPC",
+      email: ADMIN_EMAIL,
+      passwordHash,
+      role: "administrador",
+      createdAt: new Date().toISOString()
+    });
   });
-  saveUsers(users);
 }
 
 async function hashPassword(password, email) {
