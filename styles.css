@@ -1094,13 +1094,6 @@ body.is-admin #panel { padding-top: 1.5rem; }
 
 .send-box .send-choices .button { margin-top: 0.45rem; }
 
-.send-both {
-  border-color: var(--red);
-  color: var(--ink);
-}
-
-.send-both:hover { background: rgba(250, 47, 30, 0.14); color: var(--ink); }
-
 .account-switch {
   display: block;
   width: 100%;

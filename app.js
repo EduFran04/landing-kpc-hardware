@@ -477,8 +477,8 @@ function openSendBox(lead) {
   lastLead = lead;
   const saved = Boolean(lead && lead.id && lead.id !== "sin-registro");
   document.querySelector("#send-lead").textContent = saved
-    ? `Referencia ${lead.id}. Elige WhatsApp, Gmail o ambos.`
-    : "Elige WhatsApp, Gmail o ambos.";
+    ? `Referencia ${lead.id}. Elige WhatsApp o Gmail.`
+    : "Elige WhatsApp o Gmail.";
   document.querySelector("#send-to").textContent = EMAIL_TO;
   document.querySelector("#send-subject").textContent = emailSubject(lead);
   document.querySelector("#send-preview").textContent = quoteMessage(lead);
@@ -491,61 +491,16 @@ function openSendBox(lead) {
   if (!box.open) box.showModal();
 }
 
-function placeWindow(child, url) {
-  if (!child) return false;
-  try {
-    child.location.replace(url);
-  } catch (error) {
-    child.location.href = url;
-  }
-  return true;
-}
-
-function openTab(url) {
-  const child = window.open("about:blank", "_blank");
-  if (placeWindow(child, url)) return true;
-  const link = document.createElement("a");
-  link.href = url;
-  link.target = "_blank";
-  link.rel = "noopener noreferrer";
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  return false;
-}
-
-function openPair(gmailUrl, whatsappUrl) {
-  const gmail = window.open("about:blank", "_blank");
-  const whatsapp = window.open("about:blank", "_blank");
-  return {
-    gmail: placeWindow(gmail, gmailUrl) || openTab(gmailUrl),
-    whatsapp: placeWindow(whatsapp, whatsappUrl) || openTab(whatsappUrl)
-  };
-}
-
 function deliverQuote(channel) {
   if (!lastLead) return;
-  if (channel === "whatsapp" || channel === "both") {
+  if (channel === "whatsapp") {
     stamp(lastLead.id, "whatsappOpenedAt");
     track("whatsapp_click");
   }
-  if (channel === "gmail" || channel === "both") {
+  if (channel === "gmail") {
     stamp(lastLead.id, "emailOpenedAt");
     track("email_click");
   }
-  if (channel !== "both") return;
-  const opened = openPair(emailUrl(lastLead), whatsappUrl(lastLead));
-  const note = document.querySelector("#send-note");
-  if (opened.gmail && opened.whatsapp) return;
-  if (opened.gmail) {
-    note.textContent = "Gmail se abrió. Pulsa Enviar por WhatsApp para abrir el chat.";
-    return;
-  }
-  if (opened.whatsapp) {
-    note.textContent = "WhatsApp se abrió. Pulsa Enviar por Gmail para abrir el correo.";
-    return;
-  }
-  note.textContent = "El navegador bloqueó las ventanas automáticas. Pulsa Enviar por Gmail y Enviar por WhatsApp.";
 }
 
 function setupSendBox() {
@@ -565,7 +520,6 @@ function setupSendBox() {
     if (!lastLead) event.preventDefault();
     deliverQuote("gmail");
   });
-  document.querySelector("#choose-both").addEventListener("click", () => deliverQuote("both"));
 }
 
 document.querySelector("#footer-email").href = emailUrl(null);
@@ -1057,7 +1011,7 @@ function renderSession() {
     renderPanel();
     return;
   }
-  note.textContent = `Sesión de ${user.name}. Al cotizar eliges WhatsApp, Gmail o ambos.`;
+  note.textContent = `Sesión de ${user.name}. Al cotizar eliges WhatsApp o Gmail.`;
 }
 
 async function sendQuote(lead, user) {
