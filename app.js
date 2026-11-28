@@ -482,6 +482,8 @@ function openSendBox(lead) {
   document.querySelector("#send-to").textContent = EMAIL_TO;
   document.querySelector("#send-subject").textContent = emailSubject(lead);
   document.querySelector("#send-preview").textContent = quoteMessage(lead);
+  document.querySelector("#choose-whatsapp").href = whatsappUrl(lead);
+  document.querySelector("#choose-gmail").href = emailUrl(lead);
   document.querySelector("#send-note").textContent = saved
     ? "WhatsApp abre el chat. Gmail abre su ventana de redacción, con el mensaje listo. Si tu cuenta de Google es de una universidad, Gmail puede avisar que el correo de KPC es externo: el texto ya está escrito, pulsa Enviar. La solicitud ya quedó registrada en este equipo."
     : "No pudimos registrar la solicitud en este equipo. Aun así puedes enviar este mensaje.";
@@ -489,18 +491,61 @@ function openSendBox(lead) {
   if (!box.open) box.showModal();
 }
 
+function placeWindow(child, url) {
+  if (!child) return false;
+  try {
+    child.location.replace(url);
+  } catch (error) {
+    child.location.href = url;
+  }
+  return true;
+}
+
+function openTab(url) {
+  const child = window.open("about:blank", "_blank");
+  if (placeWindow(child, url)) return true;
+  const link = document.createElement("a");
+  link.href = url;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  return false;
+}
+
+function openPair(gmailUrl, whatsappUrl) {
+  const gmail = window.open("about:blank", "_blank");
+  const whatsapp = window.open("about:blank", "_blank");
+  return {
+    gmail: placeWindow(gmail, gmailUrl) || openTab(gmailUrl),
+    whatsapp: placeWindow(whatsapp, whatsappUrl) || openTab(whatsappUrl)
+  };
+}
+
 function deliverQuote(channel) {
   if (!lastLead) return;
   if (channel === "whatsapp" || channel === "both") {
     stamp(lastLead.id, "whatsappOpenedAt");
     track("whatsapp_click");
-    openChannel(whatsappUrl(lastLead));
   }
   if (channel === "gmail" || channel === "both") {
     stamp(lastLead.id, "emailOpenedAt");
     track("email_click");
-    openChannel(emailUrl(lastLead));
   }
+  if (channel !== "both") return;
+  const opened = openPair(emailUrl(lastLead), whatsappUrl(lastLead));
+  const note = document.querySelector("#send-note");
+  if (opened.gmail && opened.whatsapp) return;
+  if (opened.gmail) {
+    note.textContent = "Gmail se abrió. Pulsa Enviar por WhatsApp para abrir el chat.";
+    return;
+  }
+  if (opened.whatsapp) {
+    note.textContent = "WhatsApp se abrió. Pulsa Enviar por Gmail para abrir el correo.";
+    return;
+  }
+  note.textContent = "El navegador bloqueó las ventanas automáticas. Pulsa Enviar por Gmail y Enviar por WhatsApp.";
 }
 
 function setupSendBox() {
@@ -512,16 +557,18 @@ function setupSendBox() {
   document.querySelector("#reopen-send").addEventListener("click", () => {
     if (lastLead) openSendBox(lastLead);
   });
-  document.querySelector("#choose-whatsapp").addEventListener("click", () => deliverQuote("whatsapp"));
-  document.querySelector("#choose-gmail").addEventListener("click", () => deliverQuote("gmail"));
+  document.querySelector("#choose-whatsapp").addEventListener("click", (event) => {
+    if (!lastLead) event.preventDefault();
+    deliverQuote("whatsapp");
+  });
+  document.querySelector("#choose-gmail").addEventListener("click", (event) => {
+    if (!lastLead) event.preventDefault();
+    deliverQuote("gmail");
+  });
   document.querySelector("#choose-both").addEventListener("click", () => deliverQuote("both"));
 }
 
 document.querySelector("#footer-email").href = emailUrl(null);
-
-function openChannel(url) {
-  window.open(url, "_blank", "noopener,noreferrer");
-}
 
 setupShowcase();
 setupImageZoom();

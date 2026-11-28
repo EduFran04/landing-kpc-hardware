@@ -1090,6 +1090,8 @@ body.is-admin #panel { padding-top: 1.5rem; }
   margin-top: 0.85rem;
 }
 
+.send-choices a.button { text-decoration: none; }
+
 .send-box .send-choices .button { margin-top: 0.45rem; }
 
 .send-both {
